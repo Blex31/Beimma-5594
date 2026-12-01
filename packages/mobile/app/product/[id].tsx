@@ -43,7 +43,7 @@ export default function ProductDetailScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#38A3A5" />
       </SafeAreaView>
     );
   }
@@ -90,7 +90,7 @@ export default function ProductDetailScreen() {
           {product.isFlashSale && (
             <View style={{
               position: "absolute", top: 16, right: 16,
-              backgroundColor: "#f97316", borderRadius: 20,
+              backgroundColor: "#FFDA63", borderRadius: 20,
               flexDirection: "row", alignItems: "center", gap: 4,
               paddingHorizontal: 10, paddingVertical: 5,
             }}>
@@ -104,8 +104,8 @@ export default function ProductDetailScreen() {
         <View style={{ backgroundColor: "white", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -20, padding: 20 }}>
           {/* Category badge */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <View style={{ backgroundColor: "#dcfce7", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontSize: 12, color: "#16a34a", fontWeight: "500" }}>{product.category}</Text>
+            <View style={{ backgroundColor: "#E6F2EF", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "500" }}>{product.category}</Text>
             </View>
             {!product.inStock && (
               <View style={{ backgroundColor: "#fee2e2", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
@@ -119,7 +119,7 @@ export default function ProductDetailScreen() {
 
           {/* Price */}
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10, marginBottom: 20 }}>
-            <Text style={{ fontSize: 28, fontWeight: "bold", color: "#16a34a" }}>KES {product.price}</Text>
+            <Text style={{ fontSize: 28, fontWeight: "bold", color: "#38A3A5" }}>KES {product.price}</Text>
             {product.originalPrice && (
               <>
                 <Text style={{ fontSize: 18, color: "#9ca3af", textDecorationLine: "line-through" }}>
@@ -143,7 +143,7 @@ export default function ProductDetailScreen() {
           {/* Info tiles */}
           <View style={{ flexDirection: "row", gap: 12, marginBottom: 24 }}>
             {[
-              { icon: "⚡", title: "30 min", sub: "Delivery" },
+              { icon: "⚡", title: "Scheduled", sub: "Delivery" },
               { icon: "✅", title: "Fresh", sub: "Guaranteed" },
               { icon: "🔄", title: "Easy", sub: "Returns" },
             ].map((tile) => (
@@ -193,7 +193,7 @@ export default function ProductDetailScreen() {
             disabled={addToCart.isPending}
             style={{
               flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-              backgroundColor: "#16a34a", borderRadius: 12, paddingVertical: 14,
+              backgroundColor: "#38A3A5", borderRadius: 12, paddingVertical: 14,
             }}
           >
             <ShoppingCart size={18} color="white" />
