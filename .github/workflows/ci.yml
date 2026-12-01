@@ -29,3 +29,26 @@ jobs:
       - name: Typecheck and build web application
         working-directory: packages/web
         run: bun run build
+
+  mobile-check:
+    name: Expo TypeScript and project health
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck Expo app
+        working-directory: packages/mobile
+        run: bun run typecheck
+
+      - name: Check Expo project health
+        working-directory: packages/mobile
+        run: bunx expo-doctor
