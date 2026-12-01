@@ -1,7 +1,6 @@
-interface ProviderProps {
-  children: React.ReactNode;
-}
+import { CompareProvider } from "../lib/compare";
+import { CompareTrayAndModal } from "./CompareModal";
 
-export function Provider({ children }: ProviderProps) {
-  return <>{children}</>;
+export function Provider({ children }: { children: React.ReactNode }) {
+  return <CompareProvider>{children}<CompareTrayAndModal /></CompareProvider>;
 }
