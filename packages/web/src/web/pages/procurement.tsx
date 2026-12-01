@@ -65,10 +65,10 @@ export default function ProcurementPage() {
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
         <div className="flex items-center gap-3">
-          <Link href="/admin" className="rounded-xl bg-[#E6F2EF] p-2 text-[#23676A]"><ArrowLeft size={18} /></Link>
+          <Link to="/admin" className="rounded-xl bg-[#E6F2EF] p-2 text-[#23676A]"><ArrowLeft size={18} /></Link>
           <div><p className="font-bold text-[#23676A]">Beimma Procurement</p><p className="text-xs text-slate-500">Internal purchasing and stock control</p></div>
         </div>
-        <Link href="/" className="text-sm font-semibold text-[#23676A]">Storefront</Link>
+        <Link to="/" className="text-sm font-semibold text-[#23676A]">Storefront</Link>
       </div>
     </header>
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
