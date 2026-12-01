@@ -25,13 +25,21 @@ There is no farmer-facing platform or supplier self-service portal. Supplier rec
 - [x] Expo app config uses available image assets and valid iOS bundle identifier.
 - [x] Expo dependencies aligned to SDK 54 and native peer dependencies added.
 - [x] CI added for web typecheck/build and Expo TypeScript/Expo Doctor.
+- [x] Retail and Mama Mboga shopping-mode selector on web and Expo customer home.
+- [x] Web shopping preference saved in browser storage; Expo selection shared across screens for the current app session.
+- [x] Customer catalogue and cart messaging change by shopping mode.
+- [x] Weight-based products use 0.5 kg/litre quantity steps; piece-based products use whole units.
+- [x] Mama Mboga restock basket can be submitted as a bulk pricing enquiry with business name, contact, phone, market/town, fulfilment preference and notes.
+- [x] Enquiries are stored with product/quantity snapshots and a reference number; submitting an enquiry does not reserve stock or lock a price.
+- [x] Procurement dashboard includes a business-enquiry inbox with pending/contacted/quoted/closed statuses.
+- [x] Generic hard-coded promo banners replaced with distinct household retail and Mama Mboga entry cards.
 
 ## Verified checks
 
 - [x] Web workspace typecheck and production build passed in GitHub Actions.
 - [x] Expo TypeScript check passed in GitHub Actions.
 - [x] Expo Doctor passed in GitHub Actions after dependency, config and workspace install corrections.
-- [x] Latest CI after multi-line purchase order UI, rejection reasons and full web/mobile rebrand passed (run 46749576538).
+- [x] Previous full CI after procurement, customer quote API, retail/Mama Mboga home and cart changes passed (run 46760130185, commit 063d810).
 - [ ] Android/iOS EAS preview builds.
 - [ ] Real-device testing.
 
@@ -50,6 +58,6 @@ There is no farmer-facing platform or supplier self-service portal. Supplier rec
 ## Release safeguards
 
 - Keep the default `main` branch and production database untouched during development.
-- Do not deploy admin or procurement routes to a public environment before adding authentication and authorization.
+- Do not deploy admin/procurement routes or the business-enquiry inbox to a public environment before adding authentication and authorization; quote requests contain customer contact details.
 - Do not claim the mobile app is store-ready until EAS builds and device checks pass.
-- Replace the current preview API URL in the Expo config before any public release.
+- Replace the current preview API URL in the Expo config before any public release.\n- A Mama Mboga quote enquiry is not an accepted order: stock is not reserved, wholesale rates are not exposed, and prices/fulfilment remain subject to staff confirmation.
