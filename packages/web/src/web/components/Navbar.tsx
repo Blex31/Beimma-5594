@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { ShoppingCart, MapPin, Search, Menu, X, Leaf } from "lucide-react";
+import { ShoppingCart, MapPin, Search, Menu, X, Leaf, Heart } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
@@ -9,6 +9,13 @@ export function Navbar() {
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const sessionId = typeof window !== "undefined" ? getSessionId() : "default";
+
+  const wishlist = useQuery({
+    queryKey: ["wishlist", sessionId],
+    queryFn: async () => (await api.wishlist[":sessionId"].$get({ param: { sessionId } })).json(),
+    staleTime: 30000,
+  });
+  const wishlistCount = wishlist.data?.items?.length || 0;
 
   const cart = useQuery({
     queryKey: ["cart", sessionId],
@@ -59,6 +66,12 @@ export function Navbar() {
                 Orders
               </button>
             </Link>
+            <Link to="/profile">
+              <button aria-label="Saved produce" className="relative rounded-full p-2 transition-colors hover:bg-[#E6F2EF]">
+                <Heart size={20} color="#38A3A5" fill={wishlistCount > 0 ? "#38A3A5" : "none"} />
+                {wishlistCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FFDA63] px-1 text-[10px] font-bold text-slate-900">{wishlistCount > 9 ? "9+" : wishlistCount}</span>}
+              </button>
+            </Link>
             <Link to="/cart">
               <button className="relative p-2 rounded-full hover:bg-[#E6F2EF] transition-colors">
                 <ShoppingCart size={22} style={{ color: "#38A3A5" }} />
@@ -85,13 +98,14 @@ export function Navbar() {
                   type="text"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  placeholder="Search groceries..."
+                  placeholder="Search fresh produce..."
                   className="w-full pl-9 pr-4 py-2.5 rounded-full border border-gray-200 focus:outline-none focus:border-[#38A3A5] text-sm"
                 />
               </div>
             </form>
             <div className="flex gap-4 px-1">
               <Link to="/products"><span className="text-sm font-medium text-gray-700">Products</span></Link>
+              <Link to="/profile"><span className="text-sm font-medium text-gray-700">Saved</span></Link>
               <Link to="/orders"><span className="text-sm font-medium text-gray-700">Orders</span></Link>
               <Link to="/admin"><span className="text-sm font-medium text-gray-700">Admin</span></Link>
             </div>
