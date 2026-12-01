@@ -48,13 +48,13 @@ function ProductCard({ product }: { product: any }) {
         <Text style={{ fontSize: 10, color: "#9ca3af", marginTop: 2 }}>per {product.unit}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
           <View>
-            <Text style={{ fontSize: 13, fontWeight: "bold", color: "#16a34a" }}>KES {product.price}</Text>
+            <Text style={{ fontSize: 13, fontWeight: "bold", color: "#38A3A5" }}>KES {product.price}</Text>
             {product.originalPrice && (
               <Text style={{ fontSize: 10, color: "#9ca3af", textDecorationLine: "line-through" }}>KES {product.originalPrice}</Text>
             )}
           </View>
           <TouchableOpacity onPress={() => addToCart.mutate()}
-            style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: addToCart.isPending ? "#86efac" : "#16a34a", alignItems: "center", justifyContent: "center" }}>
+            style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: addToCart.isPending ? "#86efac" : "#38A3A5", alignItems: "center", justifyContent: "center" }}>
             <Plus color="white" size={16} strokeWidth={2.5} />
           </TouchableOpacity>
         </View>
@@ -105,25 +105,25 @@ export default function HomeScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#16a34a"]} tintColor="#16a34a" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#38A3A5"]} tintColor="#38A3A5" />
         }
       >
         {/* Header */}
-        <View style={{ backgroundColor: "#16a34a", paddingHorizontal: 16, paddingBottom: 20, paddingTop: 8 }}>
+        <View style={{ backgroundColor: "#38A3A5", paddingHorizontal: 16, paddingBottom: 20, paddingTop: 8 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <View>
-              <Text style={{ color: "#bbf7d0", fontSize: 12 }}>Deliver to</Text>
-              <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>Nairobi, Kenya 📍</Text>
+              <Text style={{ color: "#B5DDDA", fontSize: 12 }}>Beimma supply</Text>
+              <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>Wholesale · Retail · Distribution</Text>
             </View>
             <View style={{ backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 }}>
-              <Text style={{ color: "white", fontSize: 11, fontWeight: "600" }}>⚡ 30 min</Text>
+              <Text style={{ color: "white", fontSize: 11, fontWeight: "600" }}>Fresh stock</Text>
             </View>
           </View>
           {/* Search */}
           <TouchableOpacity onPress={() => router.push("/categories" as any)}
             style={{ backgroundColor: "white", borderRadius: 50, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
             <Search color="#9ca3af" size={16} />
-            <Text style={{ color: "#9ca3af", fontSize: 13, marginLeft: 8 }}>Search groceries...</Text>
+            <Text style={{ color: "#9ca3af", fontSize: 13, marginLeft: 8 }}>Search fresh produce...</Text>
           </TouchableOpacity>
         </View>
 
@@ -132,8 +132,8 @@ export default function HomeScreen() {
           <View style={{ backgroundColor: "#f97316", borderRadius: 16, padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
             <View>
               <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginBottom: 3 }}>LIMITED TIME</Text>
-              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>20% OFF with</Text>
-              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>WELCOME20</Text>
+              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>Shop fresh produce</Text>
+              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>for your business or home</Text>
             </View>
             <Text style={{ fontSize: 48 }}>🎉</Text>
           </View>
@@ -142,14 +142,14 @@ export default function HomeScreen() {
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>Categories</Text>
             <TouchableOpacity onPress={() => router.push("/categories" as any)}>
-              <Text style={{ fontSize: 12, color: "#16a34a", fontWeight: "600" }}>See all →</Text>
+              <Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "600" }}>See all →</Text>
             </TouchableOpacity>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 20 }}>
             {categories.slice(0, 8).map((cat: any) => (
               <TouchableOpacity key={cat.id} onPress={() => router.push(`/categories?categoryId=${cat.id}` as any)}
                 style={{ alignItems: "center", marginRight: 16 }}>
-                <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: "#dcfce7", alignItems: "center", justifyContent: "center", marginBottom: 4, borderWidth: 1.5, borderColor: "#bbf7d0" }}>
+                <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: "#E6F2EF", alignItems: "center", justifyContent: "center", marginBottom: 4, borderWidth: 1.5, borderColor: "#B5DDDA" }}>
                   <Text style={{ fontSize: 24 }}>{CAT_ICONS[cat.name] || "🛒"}</Text>
                 </View>
                 <Text style={{ fontSize: 10, fontWeight: "600", color: "#374151", textAlign: "center" }}>{cat.name}</Text>
@@ -165,7 +165,7 @@ export default function HomeScreen() {
                   <Zap color="#f97316" size={18} />
                   <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>Flash Sales</Text>
                 </View>
-                <TouchableOpacity><Text style={{ fontSize: 12, color: "#16a34a", fontWeight: "600" }}>See all →</Text></TouchableOpacity>
+                <TouchableOpacity><Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "600" }}>See all →</Text></TouchableOpacity>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {(flashSales as any)?.products?.slice(0, 5).map((p: any) => <ProductCard key={p.id} product={p} />)}
@@ -181,7 +181,7 @@ export default function HomeScreen() {
                 <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>Best Sellers</Text>
               </View>
             </View>
-            {isLoading ? <ActivityIndicator color="#16a34a" /> : (
+            {isLoading ? <ActivityIndicator color="#38A3A5" /> : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {(bestSellers?.products || []).slice(0, 8).map((p: any) => <ProductCard key={p.id} product={p} />)}
               </ScrollView>
