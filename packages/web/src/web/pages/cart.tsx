@@ -56,7 +56,7 @@ export default function CartPage() {
         <div className="text-center py-20">
           <div className="text-6xl mb-4">🛒</div>
           <h2 className="text-xl font-bold text-gray-900 mb-2">Your cart is empty</h2>
-          <p className="text-gray-500 mb-6">Add some fresh groceries to get started</p>
+          <p className="text-gray-500 mb-6">Add fresh produce to start your order</p>
           <Link to="/products">
             <button className="btn-primary">Browse Products</button>
           </Link>
@@ -104,7 +104,7 @@ export default function CartPage() {
                 <button
                   onClick={() => updateItem.mutate({ itemId: item.id, quantity: item.quantity + 1 })}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-white transition-colors"
-                  style={{ background: "#16a34a" }}
+                  style={{ background: "#38A3A5" }}
                 >
                   <Plus size={14} />
                 </button>
@@ -125,7 +125,7 @@ export default function CartPage() {
           {suggestions.length > 0 && (
             <div className="mt-8">
               <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <ShoppingBag size={18} style={{ color: "#16a34a" }} /> You might also need
+                <ShoppingBag size={18} style={{ color: "#38A3A5" }} /> You might also need
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {suggestions.map((p: any) => <ProductCard key={p.id} product={p} />)}
@@ -149,7 +149,7 @@ export default function CartPage() {
               </div>
               <div className="border-t border-gray-100 pt-2 mt-2 flex justify-between font-bold text-gray-900 text-base">
                 <span>Total</span>
-                <span style={{ color: "#16a34a" }}>KES {total.toFixed(0)}</span>
+                <span style={{ color: "#38A3A5" }}>KES {total.toFixed(0)}</span>
               </div>
             </div>
             <button
@@ -162,7 +162,7 @@ export default function CartPage() {
 
           {/* Promo teaser */}
           <div className="card p-4 flex items-center gap-3">
-            <Tag size={18} style={{ color: "#f97316" }} />
+            <Tag size={18} style={{ color: "#FFDA63" }} />
             <div>
               <p className="text-sm font-semibold text-gray-900">Have a promo code?</p>
               <p className="text-xs text-gray-400">Apply it at checkout</p>
