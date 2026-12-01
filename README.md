@@ -12,7 +12,7 @@ There is no farmer-facing marketplace or supplier self-service portal in this pr
 4. Accepted quantities enter Beimma inventory. Rejected quantities are recorded but never become sellable stock.
 5. Beimma sets retail and wholesale prices and monitors reorder thresholds.
 6. Buyers place orders through the customer storefront. Checkout validates and deducts available stock.
-7. Distribution staff prepare, dispatch and deliver orders; eligible cancellations restore stock with a reversal movement.
+7. Household customers shop through the retail journey and complete normal checkout.\n8. Mama Mboga and small-shop buyers can build a restock basket and send Beimma a bulk-pricing enquiry with shop/contact details, market, requested quantities and fulfilment preference.\n9. Procurement staff review business enquiries in the internal dashboard, update their status and follow up to confirm rates and availability. An enquiry is not an order and does not reserve stock.\n10. Distribution staff prepare, dispatch and deliver confirmed orders; eligible cancellations restore stock with a reversal movement.
 
 ## Applications and stack
 
@@ -25,9 +25,9 @@ This is a Bun workspaces + Turborepo monorepo.
 ## Operations routes
 
 - `/admin`: existing administration overview, order and product management.
-- `/admin/procurement`: internal supplier directory, purchase orders, goods receiving, inventory summary, reorder attention and stock movement history.
+- `/admin/procurement`: internal supplier directory, purchase orders, goods receiving, inventory summary, reorder attention, stock movement history and the Mama Mboga/business enquiry inbox.\n- `/business-quote`: customer-facing form for bulk pricing enquiries from Mama Mboga and small shops.
 
-## Inventory rules
+## Customer journeys\n\n- **Retail / home:** browse produce, add household quantities, review the retail catalogue price and use the standard checkout flow.\n- **Mama Mboga / shop:** switch to business supply mode, build a restock basket and request bulk pricing. Weight-based units allow half-unit increments; piece-based products use whole units.\n- The public catalogue and cart continue to show only published catalogue prices. Internal wholesale purchase costs are never sent to the customer.\n- Bulk enquiries capture the business name, contact, phone, market/town, delivery or collection preference, notes and requested product quantities. The customer receives a reference number.\n- Enquiries are follow-up requests only. They do not reserve stock, confirm a wholesale price, or create an order. Staff must review availability and agree terms before an order is placed.\n- The web shopping-mode preference is saved in browser storage. The Expo app shares the selection between screens for the current app session; persistence across app restarts still needs customer storage/accounts.\n\n## Inventory rules
 
 - New catalogue products start with zero stock.
 - Only a verified goods receipt (or a future approved adjustment/return process) increases stock.
