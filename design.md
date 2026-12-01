@@ -271,3 +271,17 @@ The internal operations UI prioritizes supplier records, purchase orders, goods 
 - Soft teal: `#E6F2EF`
 - Cream: `#F5F5DC`
 - Warm yellow: `#FFDA63`
+
+
+## Retail and Mama Mboga customer experience
+
+### Retail / household mode
+Use a simple, friendly shopping path. Prioritize clear product names, images, units, published retail prices, availability, a practical basket and predictable checkout. Keep the customer focused on buying for the household rather than business administration.
+
+### Mama Mboga / small-shop mode
+Offer a distinct entry point that explains restocking for resale. Let a buyer build a restock basket, adjust quantities in the product's unit and send a bulk-pricing enquiry. Ask for shop/business name, contact name, phone, market/town, delivery or collection preference and extra instructions.
+
+Do not show internal wholesale purchase costs or imply that a lower price is already approved. The enquiry should receive a reference number and be visible to Beimma procurement staff. It is not an order, does not reserve inventory and does not lock in a price or delivery slot.
+
+### Mode switching
+Web customer preference is stored in browser storage. The Expo app shares the chosen mode across screens in the active app session; persistent account-level preference is part of the customer identity work.
