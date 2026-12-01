@@ -132,25 +132,25 @@ export default function HomePage() {
         ))}
       </div>
 
-      {/* Promo Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-        <div className="rounded-2xl p-5 flex items-center justify-between overflow-hidden relative"
-          style={{ background: "linear-gradient(135deg, #f97316, #fb923c)" }}>
+      {/* Customer paths */}
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#F5F5DC] p-5">
           <div>
-            <span className="badge bg-white/30 text-white mb-2">Limited Time</span>
-            <p className="text-white font-bold text-lg">Use code <span className="bg-white/20 px-2 py-0.5 rounded-lg">WELCOME20</span></p>
-            <p className="text-orange-100 text-sm mt-1">20% off your first order</p>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[#23676A]">For households</p>
+            <p className="text-lg font-bold text-[#23676A]">Shop for your home</p>
+            <p className="mt-1 text-sm text-slate-600">Choose the produce and quantities you need for everyday meals.</p>
+            <Link to="/products" className="mt-3 inline-flex text-sm font-bold text-[#23676A] underline">Browse retail produce</Link>
           </div>
-          <div className="text-5xl">🎉</div>
+          <div className="text-4xl">🏡</div>
         </div>
-        <div className="rounded-2xl p-5 flex items-center justify-between overflow-hidden relative"
-          style={{ background: "linear-gradient(135deg, #0284c7, #0ea5e9)" }}>
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#E6F2EF] p-5">
           <div>
-            <span className="badge bg-white/30 text-white mb-2">Daily Deal</span>
-            <p className="text-white font-bold text-lg">Fresh produce sale</p>
-            <p className="text-blue-100 text-sm mt-1">Up to 30% off vegetables & fruits</p>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[#23676A]">For Mama Mboga & shops</p>
+            <p className="text-lg font-bold text-[#23676A]">Restock with Beimma</p>
+            <p className="mt-1 text-sm text-slate-600">Build your list and request pricing for larger quantities.</p>
+            <Link to="/business-quote" className="mt-3 inline-flex text-sm font-bold text-[#23676A] underline">Request bulk pricing</Link>
           </div>
-          <div className="text-5xl">🥬</div>
+          <div className="text-4xl">🥬</div>
         </div>
       </div>
 
