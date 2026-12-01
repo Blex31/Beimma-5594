@@ -220,3 +220,28 @@ export const orderEvents = sqliteTable("order_events", {
   description: text("description"),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });
+
+
+// Mama Mboga and other business buyers can request bulk quotes without
+// exposing internal wholesale rates or reserving stock.
+export const businessQuoteRequests = sqliteTable("business_quote_requests", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  reference: text("reference").notNull().unique(),
+  businessName: text("business_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  phone: text("phone").notNull(),
+  location: text("location").notNull(),
+  fulfilment: text("fulfilment").notNull().default("delivery"),
+  notes: text("notes"),
+  status: text("status").notNull().default("pending"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const businessQuoteItems = sqliteTable("business_quote_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  quoteRequestId: integer("quote_request_id").notNull().references(() => businessQuoteRequests.id),
+  productId: integer("product_id").references(() => products.id),
+  productNameSnapshot: text("product_name_snapshot").notNull(),
+  unit: text("unit").notNull().default("kg"),
+  quantityRequested: real("quantity_requested").notNull(),
+});
