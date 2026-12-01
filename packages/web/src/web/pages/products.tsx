@@ -6,9 +6,12 @@ import { useSearch } from "wouter";
 import { useState, useEffect } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { ProductGridSkeleton } from "../components/ui/Skeleton";
+import { useCustomerMode } from "../lib/customer-mode";
+import { Link } from "wouter";
 
 export default function ProductsPage() {
   const searchStr = useSearch();
+  const { mode } = useCustomerMode();
   const params = new URLSearchParams(searchStr);
   const [searchInput, setSearchInput] = useState(params.get("search") || "");
   const [selectedCategory, setSelectedCategory] = useState<string>(params.get("categoryId") || "");
@@ -48,9 +51,11 @@ export default function ProductsPage() {
   return (
     <Layout>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">All Products</h1>
-        <p className="text-gray-500 text-sm">{products.length} items available</p>
+        <h1 className="text-2xl font-bold text-gray-900 mb-1">{mode === "mama_mboga" ? "Restock your shop" : "Fresh produce for home"}</h1>
+        <p className="text-gray-500 text-sm">{products.length} items available {mode === "mama_mboga" ? "· Build a larger restock basket, then request bulk pricing" : "· Browse and add the quantities you need"}</p>
       </div>
+
+      {mode === "mama_mboga" && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F5F5DC] p-4"><p className="text-sm text-[#23676A]">Buying for resale? Add your restock quantities, then ask Beimma for a bulk quote.</p><Link to="/business-quote" className="text-sm font-bold text-[#23676A] underline">Request bulk pricing</Link></div>}
 
       {/* Search + Filter bar */}
       <div className="flex gap-3 mb-6">
