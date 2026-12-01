@@ -3,6 +3,7 @@ import Index from "./pages/index";
 import ProductsPage from "./pages/products";
 import ProductDetailPage from "./pages/product";
 import ProfilePage from "./pages/profile";
+import BusinessQuotePage from "./pages/business-quote";
 import CartPage from "./pages/cart";
 import CheckoutPage from "./pages/checkout";
 import OrdersPage from "./pages/orders";
@@ -24,6 +25,7 @@ function App() {
         <Route path="/checkout" component={CheckoutPage} />
         <Route path="/orders" component={OrdersPage} />
         <Route path="/profile" component={ProfilePage} />
+        <Route path="/business-quote" component={BusinessQuotePage} />
         <Route path="/wishlist" component={ProfilePage} />
         <Route path="/track/:id" component={TrackPage} />
         <Route path="/admin" component={AdminPage} />
