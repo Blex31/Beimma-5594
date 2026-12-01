@@ -10,7 +10,8 @@ const money = (value: number) => "KES " + Number(value || 0).toLocaleString("en-
 export default function ProcurementPage() {
   const qc = useQueryClient();
   const [supplier, setSupplier] = useState({ name: "", phone: "", contactPerson: "", location: "" });
-  const [po, setPo] = useState({ supplierId: "", productId: "", quantity: "", unitCost: "", transportCost: "0", expectedDelivery: "" });
+  const [po, setPo] = useState({ supplierId: "", transportCost: "0", expectedDelivery: "" });
+  const [poLines, setPoLines] = useState([{ productId: "", quantity: "", unitCost: "" }]);
   const [receive, setReceive] = useState<any>(null);
   const [receivedBy, setReceivedBy] = useState("");
   const [accepted, setAccepted] = useState<Record<number, string>>({});
@@ -36,9 +37,9 @@ export default function ProcurementPage() {
     mutationFn: async () => (await api.procurement["purchase-orders"].$post({ json: {
       supplierId: Number(po.supplierId), transportCost: Number(po.transportCost || 0),
       expectedDelivery: po.expectedDelivery || undefined,
-      items: [{ productId: Number(po.productId), quantity: Number(po.quantity), unitCost: Number(po.unitCost) }],
+      items: poLines.map((line) => ({ productId: Number(line.productId), quantity: Number(line.quantity), unitCost: Number(line.unitCost) })),
     } as any })).json(),
-    onSuccess: () => { setPo({ supplierId: "", productId: "", quantity: "", unitCost: "", transportCost: "0", expectedDelivery: "" }); refresh(); },
+    onSuccess: () => { setPo({ supplierId: "", transportCost: "0", expectedDelivery: "" }); setPoLines([{ productId: "", quantity: "", unitCost: "" }]); refresh(); },
   });
   const receivePo = useMutation({
     mutationFn: async () => {
@@ -98,18 +99,30 @@ export default function ProcurementPage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-4 flex items-center gap-2"><ClipboardList size={18} className="text-[#38A3A5]" /><h2 className="font-bold">Create purchase order</h2></div>
-          <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); createPo.mutate(); }}>
-            <select required className={field + " sm:col-span-2"} value={po.supplierId} onChange={(e) => setPo({ ...po, supplierId: e.target.value })}>
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); createPo.mutate(); }}>
+            <select required className={field} value={po.supplierId} onChange={(e) => setPo({ ...po, supplierId: e.target.value })}>
               <option value="">Choose supplier</option>{suppliers.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
-            <select required className={field + " sm:col-span-2"} value={po.productId} onChange={(e) => setPo({ ...po, productId: e.target.value })}>
-              <option value="">Choose product</option>{products.map((item: any) => <option key={item.id} value={item.id}>{item.name} ({item.unit})</option>)}
-            </select>
-            <input required type="number" min="0.001" step="0.001" placeholder="Quantity" className={field} value={po.quantity} onChange={(e) => setPo({ ...po, quantity: e.target.value })} />
-            <input required type="number" min="0" step="0.01" placeholder="Unit purchase cost (KES)" className={field} value={po.unitCost} onChange={(e) => setPo({ ...po, unitCost: e.target.value })} />
-            <input type="number" min="0" step="0.01" placeholder="Transport cost (KES)" className={field} value={po.transportCost} onChange={(e) => setPo({ ...po, transportCost: e.target.value })} />
-            <input type="date" className={field} value={po.expectedDelivery} onChange={(e) => setPo({ ...po, expectedDelivery: e.target.value })} />
-            <button disabled={createPo.isPending || suppliers.length === 0 || products.length === 0} className="rounded-xl bg-[#23676A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2">{createPo.isPending ? "Creating…" : "Create purchase order"}</button>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wide text-slate-400">Purchase order lines</p><button type="button" onClick={() => setPoLines([...poLines, { productId: "", quantity: "", unitCost: "" }])} className="inline-flex items-center gap-1 text-xs font-semibold text-[#23676A]"><Plus size={14} /> Add product</button></div>
+              {poLines.map((line, index) => <div key={index} className="rounded-xl border border-slate-200 p-3">
+                <div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-slate-500">Line {index + 1}</span>{poLines.length > 1 && <button type="button" onClick={() => setPoLines(poLines.filter((_, i) => i !== index))} className="text-xs text-red-600">Remove</button>}</div>
+                <select required className={field + " mb-2"} value={line.productId} onChange={(e) => setPoLines(poLines.map((row, i) => i === index ? { ...row, productId: e.target.value } : row))}>
+                  <option value="">Choose product</option>{products.map((item: any) => <option key={item.id} value={item.id}>{item.name} ({item.unit})</option>)}
+                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs text-slate-500">Quantity<input required type="number" min="0.001" step="0.001" className={field + " mt-1"} value={line.quantity} onChange={(e) => setPoLines(poLines.map((row, i) => i === index ? { ...row, quantity: e.target.value } : row))} /></label>
+                  <label className="text-xs text-slate-500">Unit cost (KES)<input required type="number" min="0" step="0.01" className={field + " mt-1"} value={line.unitCost} onChange={(e) => setPoLines(poLines.map((row, i) => i === index ? { ...row, unitCost: e.target.value } : row))} /></label>
+                </div>
+                {line.quantity && line.unitCost && <p className="mt-2 text-right text-xs font-semibold text-slate-600">Line total: {money(Number(line.quantity) * Number(line.unitCost))}</p>}
+              </div>)}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-slate-500">Transport cost (KES)<input type="number" min="0" step="0.01" className={field + " mt-1"} value={po.transportCost} onChange={(e) => setPo({ ...po, transportCost: e.target.value })} /></label>
+              <label className="text-xs text-slate-500">Expected delivery<input type="date" className={field + " mt-1"} value={po.expectedDelivery} onChange={(e) => setPo({ ...po, expectedDelivery: e.target.value })} /></label>
+            </div>
+            <div className="rounded-xl bg-[#F4F8F5] p-3 text-sm"><div className="flex justify-between"><span className="text-slate-500">Goods subtotal</span><strong>{money(poLines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitCost || 0), 0))}</strong></div><div className="mt-1 flex justify-between"><span className="text-slate-500">Estimated purchase total</span><strong className="text-[#23676A]">{money(poLines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitCost || 0), 0) + Number(po.transportCost || 0))}</strong></div></div>
+            <button disabled={createPo.isPending || suppliers.length === 0 || products.length === 0 || poLines.some(line => !line.productId || !(Number(line.quantity) > 0) || !(Number(line.unitCost) >= 0))} className="w-full rounded-xl bg-[#23676A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{createPo.isPending ? "Creating…" : "Create purchase order"}</button>
           </form>
           {createPo.isError && <p className="mt-2 text-sm text-red-600">Could not create the purchase order. Check supplier, product, quantity and costs.</p>}
         </div>
