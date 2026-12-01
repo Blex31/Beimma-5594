@@ -140,7 +140,7 @@ export default function CartPage() {
         {/* Order Summary */}
         <div className="space-y-4">
           <div className="card p-5">
-            <h3 className="font-bold text-gray-900 mb-4">Order Summary</h3>
+            <h3 className="font-bold text-gray-900 mb-4">{mode === "mama_mboga" ? "Retail price preview" : "Order Summary"}</h3>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-gray-600">
                 <span>Subtotal ({items.length} items)</span>
@@ -160,7 +160,7 @@ export default function CartPage() {
               onClick={() => navigate("/checkout")}
               className="btn-primary w-full mt-4 flex items-center justify-center gap-2"
             >
-              Proceed to Checkout <ChevronRight size={16} />
+              {mode === "mama_mboga" ? "Continue with listed-price order" : "Proceed to Checkout"} <ChevronRight size={16} />
             </button>
             {mode === "mama_mboga" && <p className="mt-3 text-xs leading-relaxed text-slate-500">The subtotal uses published catalogue prices. Bulk pricing is not applied until Beimma reviews your request. A quote request does not reserve stock.</p>}
           </div>
