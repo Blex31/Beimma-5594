@@ -5,8 +5,8 @@ import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
 import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star } from "lucide-react-native";
 
-const PROMO_COLORS = ["#dcfce7", "#dbeafe", "#fef3c7", "#fce7f3", "#ede9fe"];
-const PROMO_TEXT_COLORS = ["#16a34a", "#2563eb", "#d97706", "#be185d", "#7c3aed"];
+const PROMO_COLORS = ["#E6F2EF", "#dbeafe", "#fef3c7", "#fce7f3", "#ede9fe"];
+const PROMO_TEXT_COLORS = ["#38A3A5", "#2563eb", "#d97706", "#be185d", "#7c3aed"];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -128,17 +128,17 @@ export default function ProfileScreen() {
         {/* Quick links */}
         <Section title="My Account">
           <NavItem
-            icon={<Package size={18} color="#16a34a" />}
+            icon={<Package size={18} color="#38A3A5" />}
             label="My Orders"
             onPress={() => router.push("/(tabs)/orders" as any)}
           />
           <NavItem
-            icon={<MapPin size={18} color="#16a34a" />}
+            icon={<MapPin size={18} color="#38A3A5" />}
             label="Saved Addresses"
             onPress={() => Alert.alert("Addresses", "Manage your delivery addresses")}
           />
           <NavItem
-            icon={<Star size={18} color="#16a34a" />}
+            icon={<Star size={18} color="#38A3A5" />}
             label="Flash Deals"
             onPress={() => router.push("/(tabs)" as any)}
             last
@@ -153,12 +153,12 @@ export default function ProfileScreen() {
           />
           <NavItem
             icon={<Mail size={18} color="#6b7280" />}
-            label="Email: hello@darco.co.ke"
-            onPress={() => Alert.alert("Email", "hello@darco.co.ke")}
+            label="Contact Beimma support"
+            onPress={() => Alert.alert("Support", "Beimma support contact details are being configured.")}
           />
           <NavItem
             icon={<Info size={18} color="#6b7280" />}
-            label="About Darco"
+            label="About Beimma"
             onPress={() => Alert.alert("About", "Darco — Groceries in 30 minutes.\nFresh. Fast. Reliable.")}
             last
           />
@@ -166,7 +166,7 @@ export default function ProfileScreen() {
 
         {/* App version */}
         <View style={{ alignItems: "center", paddingVertical: 8 }}>
-          <Text style={{ fontSize: 12, color: "#d1d5db" }}>Darco v1.0.0 · Made in Kenya 🇰🇪</Text>
+          <Text style={{ fontSize: 12, color: "#d1d5db" }}>Beimma v1.0.0 · Made in Kenya 🇰🇪</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
