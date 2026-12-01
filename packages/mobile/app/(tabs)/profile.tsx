@@ -159,7 +159,7 @@ export default function ProfileScreen() {
           <NavItem
             icon={<Info size={18} color="#6b7280" />}
             label="About Beimma"
-            onPress={() => Alert.alert("About", "Darco — Groceries in 30 minutes.\nFresh. Fast. Reliable.")}
+            onPress={() => Alert.alert("About", "Beimma — Quality produce. Reliable supply.\nWholesale, distribution and retail.")}
             last
           />
         </Section>
