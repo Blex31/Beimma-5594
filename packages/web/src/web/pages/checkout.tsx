@@ -98,10 +98,10 @@ export default function CheckoutPage() {
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                <MapPin size={18} style={{ color: "#16a34a" }} /> Delivery Address
+                <MapPin size={18} style={{ color: "#38A3A5" }} /> Delivery Address
               </h3>
               <button onClick={() => setShowAddAddress(!showAddAddress)}
-                className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+                className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
                 <Plus size={14} /> Add New
               </button>
             </div>
@@ -143,9 +143,9 @@ export default function CheckoutPage() {
               ) : (
                 addresses.map((addr: any) => (
                   <label key={addr.id} className="flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all"
-                    style={{ borderColor: selectedAddress === addr.id ? "#16a34a" : "#e5e7eb", background: selectedAddress === addr.id ? "#f0fdf4" : "white" }}>
+                    style={{ borderColor: selectedAddress === addr.id ? "#38A3A5" : "#e5e7eb", background: selectedAddress === addr.id ? "#F5F5DC" : "white" }}>
                     <input type="radio" name="address" value={addr.id} checked={selectedAddress === addr.id}
-                      onChange={() => setSelectedAddress(addr.id)} className="mt-1" style={{ accentColor: "#16a34a" }} />
+                      onChange={() => setSelectedAddress(addr.id)} className="mt-1" style={{ accentColor: "#38A3A5" }} />
                     <div>
                       <p className="font-semibold text-sm text-gray-900">{addr.label}</p>
                       <p className="text-sm text-gray-500">{addr.street}, {addr.area || addr.city}</p>
@@ -160,15 +160,15 @@ export default function CheckoutPage() {
           {/* Scheduled Delivery */}
           <div className="card p-5">
             <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">
-              <Clock size={18} style={{ color: "#16a34a" }} /> Delivery Time
+              <Clock size={18} style={{ color: "#38A3A5" }} /> Delivery Time
             </h3>
             <div className="flex gap-3 mb-3">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="delivery" checked={!scheduled} onChange={() => setScheduled(false)} style={{ accentColor: "#16a34a" }} />
-                <span className="text-sm font-medium">ASAP (~30 min)</span>
+                <input type="radio" name="delivery" checked={!scheduled} onChange={() => setScheduled(false)} style={{ accentColor: "#38A3A5" }} />
+                <span className="text-sm font-medium">Next available delivery slot</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="delivery" checked={scheduled} onChange={() => setScheduled(true)} style={{ accentColor: "#16a34a" }} />
+                <input type="radio" name="delivery" checked={scheduled} onChange={() => setScheduled(true)} style={{ accentColor: "#38A3A5" }} />
                 <span className="text-sm font-medium">Schedule for later</span>
               </label>
             </div>
@@ -188,7 +188,7 @@ export default function CheckoutPage() {
           {/* Promo Code */}
           <div className="card p-5">
             <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">
-              <Tag size={18} style={{ color: "#f97316" }} /> Promo Code
+              <Tag size={18} style={{ color: "#FFDA63" }} /> Promo Code
             </h3>
             <div className="flex gap-2">
               <input
@@ -204,7 +204,7 @@ export default function CheckoutPage() {
             </div>
             {promoResult && (
               <div className={`mt-3 p-3 rounded-xl flex items-center gap-2 text-sm animate-fade-up`}
-                style={{ background: promoResult.valid ? "#f0fdf4" : "#fef2f2", color: promoResult.valid ? "#15803d" : "#dc2626" }}>
+                style={{ background: promoResult.valid ? "#F5F5DC" : "#fef2f2", color: promoResult.valid ? "#15803d" : "#dc2626" }}>
                 {promoResult.valid ? <CheckCircle size={16} /> : <X size={16} />}
                 {promoResult.valid ? `🎉 Code applied! You save KES ${promoResult.discount.toFixed(0)}` : promoResult.error}
               </div>
@@ -240,13 +240,13 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>KES {subtotal.toFixed(0)}</span></div>
               <div className="flex justify-between text-gray-600"><span>Delivery</span><span>KES {deliveryFee}</span></div>
               {discount > 0 && (
-                <div className="flex justify-between" style={{ color: "#16a34a" }}>
+                <div className="flex justify-between" style={{ color: "#38A3A5" }}>
                   <span>Discount</span><span>-KES {discount.toFixed(0)}</span>
                 </div>
               )}
               <div className="border-t pt-2 flex justify-between font-bold text-base">
                 <span>Total</span>
-                <span style={{ color: "#16a34a" }}>KES {total.toFixed(0)}</span>
+                <span style={{ color: "#38A3A5" }}>KES {total.toFixed(0)}</span>
               </div>
             </div>
             <button
