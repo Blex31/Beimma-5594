@@ -52,7 +52,7 @@ export function ProductCard({ product }: { product: Product }) {
         />
         <div className="absolute top-2 left-2 flex flex-col gap-1">
           {product.isFlashSale && (
-            <span className="badge" style={{ background: "#f97316", color: "white", fontSize: "0.65rem" }}>
+            <span className="badge" style={{ background: "#FFDA63", color: "white", fontSize: "0.65rem" }}>
               <Zap size={10} className="mr-0.5" /> SALE
             </span>
           )}
@@ -92,7 +92,7 @@ export function ProductCard({ product }: { product: Product }) {
             onClick={() => addToCart.mutate()}
             disabled={addToCart.isPending}
             className="w-8 h-8 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95 shadow-sm"
-            style={{ background: addToCart.isPending ? "#86efac" : "#16a34a" }}
+            style={{ background: addToCart.isPending ? "#75C7BD" : "#38A3A5" }}
           >
             <Plus size={18} color="white" strokeWidth={2.5} />
           </button>
