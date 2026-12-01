@@ -5,7 +5,7 @@
       "package": "com.darco_x7k2.runable",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#16a34a"
+        "backgroundColor": "#38A3A5"
       },
       "edgeToEdgeEnabled": true
     },
@@ -13,11 +13,11 @@
       "apiUrl": "https://b4sz1whxeyjycm7kqiqad-preview-4200.runable.site/"
     },
     "ios": {
-      "bundleIdentifier": "com.darco_x7k2.runable",
+      "bundleIdentifier": "com.darco.x7k2.runable",
       "supportsTablet": true
     },
     "splash": {
-      "backgroundColor": "#16a34a"
+      "backgroundColor": "#38A3A5"
     },
     "name": "Beimma",
     "slug": "darco",
@@ -32,6 +32,9 @@
     },
     "plugins": [
       "expo-router"
-    ]
+    ],
+    "experiments": {
+      "autolinkingModuleResolution": true
+    }
   }
 }
