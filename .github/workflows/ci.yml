@@ -24,7 +24,7 @@ jobs:
           bun-version: latest
 
       - name: Install workspace dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --linker hoisted
 
       - name: Typecheck and build web application
         working-directory: packages/web
@@ -43,7 +43,7 @@ jobs:
           bun-version: latest
 
       - name: Install workspace dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --linker hoisted
 
       - name: Typecheck Expo app
         working-directory: packages/mobile
