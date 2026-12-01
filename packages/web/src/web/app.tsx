@@ -1,6 +1,8 @@
 import { Route, Switch } from "wouter";
 import Index from "./pages/index";
 import ProductsPage from "./pages/products";
+import ProductDetailPage from "./pages/product";
+import ProfilePage from "./pages/profile";
 import CartPage from "./pages/cart";
 import CheckoutPage from "./pages/checkout";
 import OrdersPage from "./pages/orders";
@@ -17,10 +19,12 @@ function App() {
       <Switch>
         <Route path="/" component={Index} />
         <Route path="/products" component={ProductsPage} />
-        <Route path="/products/:id" component={ProductsPage} />
+        <Route path="/products/:id" component={ProductDetailPage} />
         <Route path="/cart" component={CartPage} />
         <Route path="/checkout" component={CheckoutPage} />
         <Route path="/orders" component={OrdersPage} />
+        <Route path="/profile" component={ProfilePage} />
+        <Route path="/wishlist" component={ProfilePage} />
         <Route path="/track/:id" component={TrackPage} />
         <Route path="/admin" component={AdminPage} />
         <Route path="/admin/procurement" component={ProcurementPage} />
