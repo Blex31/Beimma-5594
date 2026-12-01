@@ -61,6 +61,7 @@ export default function ProductDetailScreen() {
     );
   }
 
+  const quantityStep = /kg|litre|liter/i.test(product.unit || "") ? 0.5 : 1;
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
@@ -173,14 +174,14 @@ export default function ProductDetailScreen() {
           {/* Qty control */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#f3f4f6", borderRadius: 12, padding: 6 }}>
             <TouchableOpacity
-              onPress={() => setQty(Math.max(1, qty - 1))}
+              onPress={() => setQty(Math.max(quantityStep, Number((qty - quantityStep).toFixed(3))))}
               style={{ width: 32, height: 32, backgroundColor: "white", borderRadius: 10, alignItems: "center", justifyContent: "center" }}
             >
               <Minus size={16} color="#374151" />
             </TouchableOpacity>
             <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827", minWidth: 24, textAlign: "center" }}>{qty}</Text>
             <TouchableOpacity
-              onPress={() => setQty(qty + 1)}
+              onPress={() => setQty(Number((qty + quantityStep).toFixed(3)))}
               style={{ width: 32, height: 32, backgroundColor: "white", borderRadius: 10, alignItems: "center", justifyContent: "center" }}
             >
               <Plus size={16} color="#374151" />
