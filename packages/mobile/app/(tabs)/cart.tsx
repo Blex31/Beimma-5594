@@ -95,6 +95,7 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
 export default function CartScreen() {
   const sessionId = getSessionId();
   const router = useRouter();
+  const { mode } = useCustomerMode();
 
   const { data, isLoading } = useQuery({
     queryKey: ["cart", sessionId],
@@ -153,7 +154,7 @@ export default function CartScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
-        <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>Cart</Text>
+        <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>{mode === "mama_mboga" ? "Shop restock list" : "Cart"}</Text>
         <Text style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>
           {items.length} item{items.length !== 1 ? "s" : ""}
         </Text>
@@ -200,6 +201,8 @@ export default function CartScreen() {
           <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Total</Text>
           <Text style={{ fontSize: 16, fontWeight: "bold", color: "#38A3A5" }}>KES {total}</Text>
         </View>
+        {mode === "mama_mboga" && <Text style={{ fontSize: 11, color: "#6b7280", lineHeight: 16, marginBottom: 10 }}>Bulk enquiries are priced separately. Listed catalogue prices do not include any approved business rate.</Text>}
+        {mode === "mama_mboga" && <TouchableOpacity onPress={() => router.push("/business-quote" as any)} style={{ backgroundColor: "#E6F2EF", borderWidth: 1, borderColor: "#38A3A5", borderRadius: 12, paddingVertical: 13, alignItems: "center", marginBottom: 10 }}><Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 14 }}>Request bulk pricing</Text></TouchableOpacity>}
         <TouchableOpacity
           onPress={() => router.push("/checkout" as any)}
           style={{
