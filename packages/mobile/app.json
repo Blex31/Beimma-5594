@@ -1,10 +1,10 @@
 {
   "expo": {
-    "icon": "./assets/icon.png",
+    "icon": "./assets/adaptive-icon.png",
     "android": {
       "package": "com.darco_x7k2.runable",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#16a34a"
       },
       "edgeToEdgeEnabled": true
@@ -17,8 +17,6 @@
       "supportsTablet": true
     },
     "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "cover",
       "backgroundColor": "#16a34a"
     },
     "name": "Beimma",
