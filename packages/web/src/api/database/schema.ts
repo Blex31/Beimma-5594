@@ -190,3 +190,33 @@ export const stockMovements = sqliteTable("stock_movements", {
   notes: text("notes"),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });
+
+
+// Customer wishlists and reviews are retained as customer experience features.
+// Review creation remains disabled until authenticated customer identities exist.
+export const wishlistItems = sqliteTable("wishlist_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  sessionId: text("session_id").notNull(),
+  productId: integer("product_id").references(() => products.id).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const reviews = sqliteTable("reviews", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  productId: integer("product_id").references(() => products.id).notNull(),
+  userId: text("user_id").notNull().default("guest"),
+  reviewerName: text("reviewer_name").notNull().default("Customer"),
+  rating: integer("rating").notNull(),
+  comment: text("comment").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const orderEvents = sqliteTable("order_events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  orderId: integer("order_id").references(() => orders.id).notNull(),
+  status: text("status").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
