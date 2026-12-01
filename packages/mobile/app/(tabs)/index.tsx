@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
 import { Search, Zap, Star, Plus, ChevronRight } from "lucide-react-native";
+import { useCustomerMode } from "../../lib/customer-mode";
 
 const CAT_ICONS: Record<string, string> = {
   Fruits: "🍎", Vegetables: "🥦", Dairy: "🥛", Bakery: "🍞",
@@ -67,6 +68,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  const { mode, setMode } = useCustomerMode();
 
   const { data: catData } = useQuery({
     queryKey: ["categories"],
@@ -112,8 +114,8 @@ export default function HomeScreen() {
         <View style={{ backgroundColor: "#38A3A5", paddingHorizontal: 16, paddingBottom: 20, paddingTop: 8 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <View>
-              <Text style={{ color: "#B5DDDA", fontSize: 12 }}>Beimma supply</Text>
-              <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>Wholesale · Retail · Distribution</Text>
+              <Text style={{ color: "#B5DDDA", fontSize: 12 }}>{mode === "mama_mboga" ? "Beimma business supply" : "Beimma retail"}</Text>
+              <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>{mode === "mama_mboga" ? "Restock for your shop" : "Fresh produce for your home"}</Text>
             </View>
             <View style={{ backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 }}>
               <Text style={{ color: "white", fontSize: 11, fontWeight: "600" }}>Fresh stock</Text>
@@ -128,19 +130,40 @@ export default function HomeScreen() {
         </View>
 
         <View style={{ padding: 16 }}>
+
+          <View style={{ marginBottom: 18 }}>
+            <Text style={{ fontSize: 15, fontWeight: "bold", color: "#111827", marginBottom: 9 }}>How are you shopping today?</Text>
+            <View style={{ flexDirection: "row", gap: 9 }}>
+              <TouchableOpacity onPress={() => setMode("retail")} style={{ flex: 1, backgroundColor: mode === "retail" ? "#E6F2EF" : "white", borderWidth: 1, borderColor: mode === "retail" ? "#38A3A5" : "#e5e7eb", padding: 12, borderRadius: 13 }}>
+                <Text style={{ fontSize: 21 }}>🏡</Text>
+                <Text style={{ marginTop: 5, fontSize: 13, fontWeight: "bold", color: "#111827" }}>For my home</Text>
+                <Text style={{ marginTop: 3, fontSize: 10, color: "#6b7280" }}>Shop retail quantities</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setMode("mama_mboga")} style={{ flex: 1, backgroundColor: mode === "mama_mboga" ? "#E6F2EF" : "white", borderWidth: 1, borderColor: mode === "mama_mboga" ? "#38A3A5" : "#e5e7eb", padding: 12, borderRadius: 13 }}>
+                <Text style={{ fontSize: 21 }}>🥬</Text>
+                <Text style={{ marginTop: 5, fontSize: 13, fontWeight: "bold", color: "#111827" }}>Mama Mboga / shop</Text>
+                <Text style={{ marginTop: 3, fontSize: 10, color: "#6b7280" }}>Build a restock list</Text>
+              </TouchableOpacity>
+            </View>
+            {mode === "mama_mboga" && <TouchableOpacity onPress={() => router.push("/business-quote" as any)} style={{ marginTop: 10, padding: 13, borderRadius: 12, backgroundColor: "#F5F5DC", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ flex: 1, fontSize: 12, color: "#23676A", fontWeight: "600" }}>Request bulk pricing for your shop</Text>
+              <ChevronRight size={17} color="#23676A" />
+            </TouchableOpacity>}
+          </View>
+
           {/* Promo Banner */}
           <View style={{ backgroundColor: "#f97316", borderRadius: 16, padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
             <View>
-              <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginBottom: 3 }}>LIMITED TIME</Text>
-              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>Shop fresh produce</Text>
-              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>for your business or home</Text>
+              <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginBottom: 3 }}>{mode === "mama_mboga" ? "BUSINESS RESTOCK" : "FRESH FROM BEIMMA"}</Text>
+              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>{mode === "mama_mboga" ? "Keep your shop stocked" : "Shop fresh produce"}</Text>
+              <Text style={{ color: "white", fontSize: 16, fontWeight: "bold" }}>{mode === "mama_mboga" ? "Plan your next restock" : "for your household"}</Text>
             </View>
             <Text style={{ fontSize: 48 }}>🎉</Text>
           </View>
 
           {/* Categories */}
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>Categories</Text>
+            <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>{mode === "mama_mboga" ? "Restock categories" : "Shop categories"}</Text>
             <TouchableOpacity onPress={() => router.push("/categories" as any)}>
               <Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "600" }}>See all →</Text>
             </TouchableOpacity>
@@ -178,7 +201,7 @@ export default function HomeScreen() {
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Star color="#f59e0b" fill="#f59e0b" size={18} />
-                <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>Best Sellers</Text>
+                <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>{mode === "mama_mboga" ? "Popular for your shop" : "Popular produce"}</Text>
               </View>
             </View>
             {isLoading ? <ActivityIndicator color="#38A3A5" /> : (
