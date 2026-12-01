@@ -6,9 +6,11 @@ import { Link, useLocation } from "wouter";
 import { Clock, Shield, Truck, ChevronRight, Zap, Star, Package } from "lucide-react";
 import { Skeleton, ProductGridSkeleton } from "../components/ui/Skeleton";
 import { PromoCarousel } from "../components/PromoCarousel";
+import { useCustomerMode } from "../lib/customer-mode";
 
 export default function HomePage() {
   const [, navigate] = useLocation();
+  const { mode, setMode } = useCustomerMode();
 
   const { data: catData, isLoading: catsLoading } = useQuery({
     queryKey: ["categories"],
@@ -56,25 +58,24 @@ export default function HomePage() {
         <div className="relative z-10 p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-medium mb-3">
-              <Zap size={12} /> Wholesale · Distribution · Retail
+              <Zap size={12} /> {mode === "mama_mboga" ? "MAMA MBOGA · SMALL BUSINESS SUPPLY" : "RETAIL · FRESH PRODUCE FOR HOME"}
             </div>
             <h1 className="text-3xl md:text-4xl font-bold text-white leading-tight mb-2">
-              Quality Produce<br />
-              <span style={{ color: "#FFDA63" }}>For Business & Home</span>
+              {mode === "mama_mboga" ? <>Restock Your Shop<br /><span style={{ color: "#FFDA63" }}>With Beimma</span></> : <>Quality Produce<br /><span style={{ color: "#FFDA63" }}>For Your Home</span></>}
             </h1>
             <p className="text-green-100 text-sm mb-6 max-w-xs">
-              Source quality agricultural produce through Beimma. Buy for your household or order in bulk for your business.
+              {mode === "mama_mboga" ? "Build your restock list, tell us your market and request bulk pricing for your shop." : "Shop fresh produce for your household, with clear product units and simple checkout."}
             </p>
             <div className="flex gap-3 flex-wrap">
-              <Link to="/products">
+              <Link to={mode === "mama_mboga" ? "/products?buyer=mama_mboga" : "/products"}>
                 <button className="bg-white font-semibold px-6 py-2.5 rounded-full text-sm transition-all hover:bg-green-50 hover:scale-105"
                   style={{ color: "#38A3A5" }}>
-                  Browse produce
+                  {mode === "mama_mboga" ? "Build my restock list" : "Shop for home"}
                 </button>
               </Link>
-              <Link to="/orders">
+              <Link to={mode === "mama_mboga" ? "/business-quote" : "/orders"}>
                 <button className="border-2 border-white/50 text-white font-semibold px-6 py-2.5 rounded-full text-sm hover:bg-white/10 transition-all">
-                  View orders
+                  {mode === "mama_mboga" ? "Request bulk pricing" : "View my orders"}
                 </button>
               </Link>
             </div>
@@ -83,12 +84,38 @@ export default function HomePage() {
         </div>
       </div>
 
+
+      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="mb-3">
+          <h2 className="font-bold text-slate-900">How are you shopping with Beimma?</h2>
+          <p className="mt-1 text-sm text-slate-500">Choose the experience that fits your needs. You can switch at any time.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" onClick={() => setMode("retail")} aria-pressed={mode === "retail"} className={mode === "retail" ? "rounded-xl border border-[#38A3A5] bg-[#E6F2EF] p-4 text-left" : "rounded-xl border border-slate-200 p-4 text-left hover:border-[#B5DDDA]"}>
+            <span className="text-2xl">🏡</span>
+            <span className="mt-2 block font-bold text-slate-900">Shopping for home</span>
+            <span className="mt-1 block text-sm text-slate-600">Everyday retail quantities, simple basket and checkout.</span>
+            <span className="mt-3 block text-xs font-bold text-[#23676A]">{mode === "retail" ? "SELECTED" : "Choose retail"}</span>
+          </button>
+          <button type="button" onClick={() => setMode("mama_mboga")} aria-pressed={mode === "mama_mboga"} className={mode === "mama_mboga" ? "rounded-xl border border-[#38A3A5] bg-[#E6F2EF] p-4 text-left" : "rounded-xl border border-slate-200 p-4 text-left hover:border-[#B5DDDA]"}>
+            <span className="text-2xl">🥬</span>
+            <span className="mt-2 block font-bold text-slate-900">Mama Mboga / my shop</span>
+            <span className="mt-1 block text-sm text-slate-600">Build a restock list and request pricing for larger quantities.</span>
+            <span className="mt-3 block text-xs font-bold text-[#23676A]">{mode === "mama_mboga" ? "SELECTED" : "Choose business supply"}</span>
+          </button>
+        </div>
+        {mode === "mama_mboga" && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F5F5DC] p-3">
+          <p className="text-sm text-[#23676A]">Bulk prices are confirmed by Beimma after we review your restock request.</p>
+          <Link to="/business-quote" className="text-sm font-bold text-[#23676A] underline">Request bulk pricing</Link>
+        </div>}
+      </section>
+
       {/* Stats Bar */}
       <div className="grid grid-cols-3 gap-4 mb-8 animate-fade-up" style={{ animationDelay: "0.1s" }}>
         {[
-          { icon: <Clock size={20} color="#38A3A5" />, label: "Wholesale & retail", sub: "Flexible order sizes" },
+          { icon: <Clock size={20} color="#38A3A5" />, label: "Clear product units", sub: "Know what you are buying" },
           { icon: <Shield size={20} color="#38A3A5" />, label: "Quality checked", sub: "Quality guaranteed" },
-          { icon: <Truck size={20} color="#38A3A5" />, label: "Free delivery", sub: "For homes and businesses" },
+          { icon: <Truck size={20} color="#38A3A5" />, label: "Delivery or collection", sub: "Confirm options at checkout" },
         ].map((stat, i) => (
           <div key={i} className="card p-4 flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "#E6F2EF" }}>
