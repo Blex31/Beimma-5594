@@ -30,10 +30,10 @@ export function Navbar() {
           {/* Logo */}
           <Link to="/">
             <div className="flex items-center gap-2 cursor-pointer flex-shrink-0">
-              <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: "#16a34a" }}>
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: "#38A3A5" }}>
                 <Leaf size={18} color="white" />
               </div>
-              <span className="text-xl font-bold" style={{ color: "#14532d" }}>Darco</span>
+              <span className="text-xl font-bold" style={{ color: "#23676A" }}>Beimma</span>
             </div>
           </Link>
 
@@ -45,8 +45,8 @@ export function Navbar() {
                 type="text"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="Search groceries..."
-                className="w-full pl-9 pr-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:border-green-500 text-sm bg-gray-50 focus:bg-white transition-all"
+                placeholder="Search fresh produce..."
+                className="w-full pl-9 pr-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:border-[#38A3A5] text-sm bg-gray-50 focus:bg-white transition-all"
               />
             </div>
           </form>
@@ -54,14 +54,14 @@ export function Navbar() {
           {/* Right */}
           <div className="flex items-center gap-3">
             <Link to="/orders">
-              <button className="hidden sm:flex items-center gap-1.5 text-sm text-gray-600 hover:text-green-600 transition-colors font-medium">
+              <button className="hidden sm:flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#23676A] transition-colors font-medium">
                 <MapPin size={16} />
                 Orders
               </button>
             </Link>
             <Link to="/cart">
-              <button className="relative p-2 rounded-full hover:bg-green-50 transition-colors">
-                <ShoppingCart size={22} style={{ color: "#16a34a" }} />
+              <button className="relative p-2 rounded-full hover:bg-[#E6F2EF] transition-colors">
+                <ShoppingCart size={22} style={{ color: "#38A3A5" }} />
                 {cartCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold text-white animate-scale-in" style={{ background: "#f97316" }}>
                     {cartCount > 9 ? "9+" : cartCount}
@@ -86,7 +86,7 @@ export function Navbar() {
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Search groceries..."
-                  className="w-full pl-9 pr-4 py-2.5 rounded-full border border-gray-200 focus:outline-none focus:border-green-500 text-sm"
+                  className="w-full pl-9 pr-4 py-2.5 rounded-full border border-gray-200 focus:outline-none focus:border-[#38A3A5] text-sm"
                 />
               </div>
             </form>

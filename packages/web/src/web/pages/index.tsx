@@ -40,7 +40,7 @@ export default function HomePage() {
     <Layout>
       {/* Hero Banner */}
       <div className="relative rounded-2xl overflow-hidden mb-8 animate-fade-up"
-        style={{ background: "linear-gradient(135deg, #14532d 0%, #16a34a 60%, #4ade80 100%)", minHeight: "220px" }}>
+        style={{ background: "linear-gradient(135deg, #23676A 0%, #38A3A5 60%, #75C7BD 100%)", minHeight: "220px" }}>
         <div className="absolute inset-0 opacity-10">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="absolute rounded-full"
@@ -55,25 +55,25 @@ export default function HomePage() {
         <div className="relative z-10 p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-medium mb-3">
-              <Zap size={12} /> Flash delivery in Nairobi
+              <Zap size={12} /> Wholesale · Distribution · Retail
             </div>
             <h1 className="text-3xl md:text-4xl font-bold text-white leading-tight mb-2">
-              Fresh Groceries<br />
-              <span style={{ color: "#86efac" }}>Delivered Fast</span>
+              Quality Produce<br />
+              <span style={{ color: "#FFDA63" }}>For Business & Home</span>
             </h1>
             <p className="text-green-100 text-sm mb-6 max-w-xs">
-              Order fresh produce, dairy, bakery & more. Delivered to your door in under 30 minutes.
+              Source quality agricultural produce through Beimma. Buy for your household or order in bulk for your business.
             </p>
             <div className="flex gap-3 flex-wrap">
               <Link to="/products">
                 <button className="bg-white font-semibold px-6 py-2.5 rounded-full text-sm transition-all hover:bg-green-50 hover:scale-105"
-                  style={{ color: "#16a34a" }}>
-                  Shop Now
+                  style={{ color: "#38A3A5" }}>
+                  Browse produce
                 </button>
               </Link>
               <Link to="/orders">
                 <button className="border-2 border-white/50 text-white font-semibold px-6 py-2.5 rounded-full text-sm hover:bg-white/10 transition-all">
-                  Track Order
+                  View orders
                 </button>
               </Link>
             </div>
@@ -85,12 +85,12 @@ export default function HomePage() {
       {/* Stats Bar */}
       <div className="grid grid-cols-3 gap-4 mb-8 animate-fade-up" style={{ animationDelay: "0.1s" }}>
         {[
-          { icon: <Clock size={20} color="#16a34a" />, label: "30 min delivery", sub: "Average time" },
-          { icon: <Shield size={20} color="#16a34a" />, label: "100% Fresh", sub: "Quality guaranteed" },
-          { icon: <Truck size={20} color="#16a34a" />, label: "Free delivery", sub: "Orders over KES 1000" },
+          { icon: <Clock size={20} color="#38A3A5" />, label: "Wholesale & retail", sub: "Flexible order sizes" },
+          { icon: <Shield size={20} color="#38A3A5" />, label: "Quality checked", sub: "Quality guaranteed" },
+          { icon: <Truck size={20} color="#38A3A5" />, label: "Free delivery", sub: "For homes and businesses" },
         ].map((stat, i) => (
           <div key={i} className="card p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "#dcfce7" }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "#E6F2EF" }}>
               {stat.icon}
             </div>
             <div className="hidden sm:block">
@@ -129,9 +129,9 @@ export default function HomePage() {
       {/* Categories */}
       <section className="mb-8">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Shop by Category</h2>
+          <h2 className="text-xl font-bold text-gray-900">Shop fresh produce</h2>
           <Link to="/products">
-            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
               View all <ChevronRight size={16} />
             </button>
           </Link>
@@ -155,7 +155,7 @@ export default function HomePage() {
                 style={{ animationDelay: `${i * 0.05}s` }}
               >
                 <div className="w-16 h-16 rounded-full flex items-center justify-center text-2xl transition-all group-hover:scale-110 shadow-sm"
-                  style={{ background: "#dcfce7", border: "2px solid #bbf7d0" }}>
+                  style={{ background: "#E6F2EF", border: "2px solid #B5DDDA" }}>
                   {catIcons[cat.name] || cat.icon || "🛒"}
                 </div>
                 <span className="text-xs font-medium text-gray-700 group-hover:text-green-700 transition-colors whitespace-nowrap">
@@ -177,7 +177,7 @@ export default function HomePage() {
               <span className="badge badge-orange">Ends Soon</span>
             </div>
             <Link to="/products?flashSale=true">
-              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
                 See all <ChevronRight size={16} />
               </button>
             </Link>
@@ -198,7 +198,7 @@ export default function HomePage() {
             <h2 className="text-xl font-bold text-gray-900">Best Sellers</h2>
           </div>
           <Link to="/products?bestSeller=true">
-            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
               See all <ChevronRight size={16} />
             </button>
           </Link>
@@ -219,11 +219,11 @@ export default function HomePage() {
         <section className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Package size={20} style={{ color: "#16a34a" }} />
+              <Package size={20} style={{ color: "#38A3A5" }} />
               <h2 className="text-xl font-bold text-gray-900">Just In</h2>
             </div>
             <Link to="/products?featured=true">
-              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
                 See all <ChevronRight size={16} />
               </button>
             </Link>
