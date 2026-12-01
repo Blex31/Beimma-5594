@@ -165,6 +165,17 @@ const TABLE_STATEMENTS = [
     description TEXT,
     created_at INTEGER
   )`,
+  `CREATE TABLE IF NOT EXISTS business_quote_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, reference TEXT NOT NULL UNIQUE,
+    business_name TEXT NOT NULL, contact_name TEXT NOT NULL, phone TEXT NOT NULL,
+    location TEXT NOT NULL, fulfilment TEXT NOT NULL DEFAULT 'delivery', notes TEXT,
+    status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS business_quote_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, quote_request_id INTEGER NOT NULL REFERENCES business_quote_requests(id),
+    product_id INTEGER REFERENCES products(id), product_name_snapshot TEXT NOT NULL,
+    unit TEXT NOT NULL DEFAULT 'kg', quantity_requested REAL NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS stock_movements (
     id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id),
     movement_type TEXT NOT NULL, quantity_change REAL NOT NULL, unit_cost REAL, reference_type TEXT,
