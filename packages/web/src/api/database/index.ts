@@ -141,6 +141,30 @@ const TABLE_STATEMENTS = [
     purchase_order_item_id INTEGER NOT NULL REFERENCES purchase_order_items(id), product_id INTEGER NOT NULL REFERENCES products(id),
     quantity_accepted REAL NOT NULL DEFAULT 0, quantity_rejected REAL NOT NULL DEFAULT 0, batch_code TEXT, rejection_reason TEXT
   )`,
+  `CREATE TABLE IF NOT EXISTS wishlist_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    created_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    user_id TEXT NOT NULL DEFAULT 'guest',
+    reviewer_name TEXT NOT NULL DEFAULT 'Customer',
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL,
+    created_at INTEGER,
+    updated_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS order_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES orders(id),
+    status TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    created_at INTEGER
+  )`,
   `CREATE TABLE IF NOT EXISTS stock_movements (
     id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id),
     movement_type TEXT NOT NULL, quantity_change REAL NOT NULL, unit_cost REAL, reference_type TEXT,
