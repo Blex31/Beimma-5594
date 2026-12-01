@@ -24,6 +24,11 @@ export default function ProcurementPage() {
   const productsQ = useQuery({ queryKey: ["bem-products"], queryFn: async () => (await api.products.$get()).json() });
   const inventoryQ = useQuery({ queryKey: ["bem-inventory"], queryFn: async () => (await api.procurement.inventory.summary.$get()).json() });
   const movementsQ = useQuery({ queryKey: ["bem-movements"], queryFn: async () => (await api.procurement.inventory.movements.$get()).json() });
+  const quotesQ = useQuery({ queryKey: ["bem-business-quotes"], queryFn: async () => (await api.admin["business-quote-requests"].$get()).json() });
+  const updateQuoteStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => (await api.admin["business-quote-requests"][":id"].status.$patch({ param: { id: String(id) }, json: { status } as any })).json(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["bem-business-quotes"] }),
+  });
   const refresh = () => {
     for (const key of [["bem-suppliers"], ["bem-pos"], ["bem-products"], ["bem-inventory"], ["bem-movements"], ["admin-products"]]) {
       qc.invalidateQueries({ queryKey: key });
@@ -61,6 +66,7 @@ export default function ProcurementPage() {
   const orders = ordersQ.data?.purchaseOrders ?? [];
   const products = productsQ.data?.products ?? [];
   const inventory = inventoryQ.data;
+  const quotes = quotesQ.data?.requests ?? [];
   const openOrders = orders.filter((order: any) => ["ordered", "partially_received"].includes(order.status));
 
   return <div className="min-h-screen bg-[#F7F8F4] text-slate-900">
@@ -135,6 +141,26 @@ export default function ProcurementPage() {
           {orders.map((order: any) => <tr key={order.id}><td className="py-3 font-semibold">{order.poNumber}</td><td>{order.supplier?.name || "—"}</td><td><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{order.status.replaceAll("_", " ")}</span></td><td>{money(order.totalCost)}</td><td className="text-right">{["ordered", "partially_received"].includes(order.status) && <button onClick={() => { setReceive(order); setAccepted(Object.fromEntries(order.items.map((item: any) => [item.id, String(Math.max(0, item.quantityOrdered - item.quantityReceived))]))); setRejected({}); setBatch({}); setRejectionReason({}); }} className="rounded-lg bg-[#E6F2EF] px-3 py-1.5 text-xs font-semibold text-[#23676A]">Receive goods</button>}</td></tr>)}
           {orders.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-slate-400">No purchase orders have been created yet.</td></tr>}
         </tbody></table></div>}
+      </section>
+
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="font-bold">Mama Mboga & business enquiries</h2><p className="text-xs text-slate-500">{quotes.length} bulk quote request{quotes.length === 1 ? "" : "s"} received</p></div>
+          <span className="rounded-full bg-[#E6F2EF] px-3 py-1 text-xs font-semibold text-[#23676A]">Customer requests</span>
+        </div>
+        {quotesQ.isLoading ? <p className="py-5 text-sm text-slate-400">Loading business enquiries…</p> : quotes.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">No business enquiries yet. Mama Mboga and shop owners will appear here when they submit a restock request.</p> : <div className="space-y-3">
+          {quotes.map((quote: any) => <article key={quote.id} className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><p className="font-semibold text-slate-900">{quote.businessName}</p><p className="mt-1 text-xs text-slate-500">{quote.contactName} · {quote.phone} · {quote.location}</p><p className="mt-1 text-xs text-slate-500">Ref: {quote.reference} · {quote.fulfilment === "pickup" ? "Collection" : "Delivery"}</p></div>
+              <select aria-label="Update business enquiry status" value={quote.status} onChange={(e) => updateQuoteStatus.mutate({ id: quote.id, status: e.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700">
+                <option value="pending">Pending</option><option value="contacted">Contacted</option><option value="quoted">Quoted</option><option value="closed">Closed</option>
+              </select>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">{quote.items.map((item: any) => <span key={item.id} className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">{item.productNameSnapshot}: <strong>{item.quantityRequested} {item.unit}</strong></span>)}</div>
+            {quote.notes && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{quote.notes}</p>}
+          </article>)}
+        </div>}
       </section>
 
       <section className="grid gap-5 lg:grid-cols-2">
