@@ -17,7 +17,10 @@ export const products = sqliteTable("products", {
   image: text("image").notNull().default(""),
   categoryId: integer("category_id").references(() => categories.id),
   unit: text("unit").notNull().default("kg"),
-  stock: integer("stock").notNull().default(100),
+  stock: real("stock").notNull().default(0),
+  wholesalePrice: real("wholesale_price"),
+  retailPrice: real("retail_price"),
+  reorderLevel: real("reorder_level").notNull().default(0),
   isFeatured: integer("is_featured", { mode: "boolean" }).default(false),
   isFlashSale: integer("is_flash_sale", { mode: "boolean" }).default(false),
   isBestSeller: integer("is_best_seller", { mode: "boolean" }).default(false),
@@ -108,4 +111,82 @@ export const riderLocations = sqliteTable("rider_locations", {
   lng: real("lng").notNull(),
   heading: real("heading").default(0),
   updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+
+// Internal Beimma procurement and stock-control records. Suppliers are managed by
+// Beimma staff; this is not a supplier-facing marketplace.
+export const suppliers = sqliteTable("suppliers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  contactPerson: text("contact_person"),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  location: text("location"),
+  supplierType: text("supplier_type").notNull().default("producer"),
+  paymentTerms: text("payment_terms").default("cash_on_delivery"),
+  notes: text("notes"),
+  status: text("status").notNull().default("active"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const purchaseOrders = sqliteTable("purchase_orders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  poNumber: text("po_number").notNull().unique(),
+  supplierId: integer("supplier_id").notNull().references(() => suppliers.id),
+  status: text("status").notNull().default("ordered"),
+  expectedDelivery: integer("expected_delivery", { mode: "timestamp" }),
+  subtotal: real("subtotal").notNull().default(0),
+  transportCost: real("transport_cost").notNull().default(0),
+  otherCosts: real("other_costs").notNull().default(0),
+  totalCost: real("total_cost").notNull().default(0),
+  notes: text("notes"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const purchaseOrderItems = sqliteTable("purchase_order_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  purchaseOrderId: integer("purchase_order_id").notNull().references(() => purchaseOrders.id),
+  productId: integer("product_id").notNull().references(() => products.id),
+  productNameSnapshot: text("product_name_snapshot").notNull(),
+  unit: text("unit").notNull().default("kg"),
+  quantityOrdered: real("quantity_ordered").notNull(),
+  quantityReceived: real("quantity_received").notNull().default(0),
+  unitCost: real("unit_cost").notNull(),
+  lineTotal: real("line_total").notNull(),
+});
+
+export const goodsReceipts = sqliteTable("goods_receipts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  grnNumber: text("grn_number").notNull().unique(),
+  purchaseOrderId: integer("purchase_order_id").notNull().references(() => purchaseOrders.id),
+  receivedBy: text("received_by").notNull(),
+  qualityStatus: text("quality_status").notNull().default("accepted"),
+  notes: text("notes"),
+  receivedAt: integer("received_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const goodsReceiptItems = sqliteTable("goods_receipt_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  goodsReceiptId: integer("goods_receipt_id").notNull().references(() => goodsReceipts.id),
+  purchaseOrderItemId: integer("purchase_order_item_id").notNull().references(() => purchaseOrderItems.id),
+  productId: integer("product_id").notNull().references(() => products.id),
+  quantityAccepted: real("quantity_accepted").notNull().default(0),
+  quantityRejected: real("quantity_rejected").notNull().default(0),
+  batchCode: text("batch_code"),
+  rejectionReason: text("rejection_reason"),
+});
+
+export const stockMovements = sqliteTable("stock_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  productId: integer("product_id").notNull().references(() => products.id),
+  movementType: text("movement_type").notNull(),
+  quantityChange: real("quantity_change").notNull(),
+  unitCost: real("unit_cost"),
+  referenceType: text("reference_type"),
+  referenceId: integer("reference_id"),
+  batchCode: text("batch_code"),
+  notes: text("notes"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });

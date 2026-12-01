@@ -26,7 +26,10 @@ const TABLE_STATEMENTS = [
     image TEXT NOT NULL DEFAULT '',
     category_id INTEGER REFERENCES categories(id),
     unit TEXT NOT NULL DEFAULT 'kg',
-    stock INTEGER NOT NULL DEFAULT 100,
+    stock REAL NOT NULL DEFAULT 0,
+    wholesale_price REAL,
+    retail_price REAL,
+    reorder_level REAL NOT NULL DEFAULT 0,
     is_featured INTEGER DEFAULT 0,
     is_flash_sale INTEGER DEFAULT 0,
     is_best_seller INTEGER DEFAULT 0,
@@ -111,11 +114,56 @@ const TABLE_STATEMENTS = [
     heading REAL DEFAULT 0,
     updated_at INTEGER
   )`,
+
+  `CREATE TABLE IF NOT EXISTS suppliers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, contact_person TEXT,
+    phone TEXT NOT NULL, email TEXT, location TEXT, supplier_type TEXT NOT NULL DEFAULT 'producer',
+    payment_terms TEXT DEFAULT 'cash_on_delivery', notes TEXT, status TEXT NOT NULL DEFAULT 'active', created_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS purchase_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, po_number TEXT NOT NULL UNIQUE,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers(id), status TEXT NOT NULL DEFAULT 'ordered',
+    expected_delivery INTEGER, subtotal REAL NOT NULL DEFAULT 0, transport_cost REAL NOT NULL DEFAULT 0,
+    other_costs REAL NOT NULL DEFAULT 0, total_cost REAL NOT NULL DEFAULT 0, notes TEXT, created_at INTEGER, updated_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS purchase_order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, purchase_order_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+    product_id INTEGER NOT NULL REFERENCES products(id), product_name_snapshot TEXT NOT NULL, unit TEXT NOT NULL DEFAULT 'kg',
+    quantity_ordered REAL NOT NULL, quantity_received REAL NOT NULL DEFAULT 0, unit_cost REAL NOT NULL, line_total REAL NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS goods_receipts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, grn_number TEXT NOT NULL UNIQUE,
+    purchase_order_id INTEGER NOT NULL REFERENCES purchase_orders(id), received_by TEXT NOT NULL,
+    quality_status TEXT NOT NULL DEFAULT 'accepted', notes TEXT, received_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS goods_receipt_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, goods_receipt_id INTEGER NOT NULL REFERENCES goods_receipts(id),
+    purchase_order_item_id INTEGER NOT NULL REFERENCES purchase_order_items(id), product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity_accepted REAL NOT NULL DEFAULT 0, quantity_rejected REAL NOT NULL DEFAULT 0, batch_code TEXT, rejection_reason TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS stock_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id),
+    movement_type TEXT NOT NULL, quantity_change REAL NOT NULL, unit_cost REAL, reference_type TEXT,
+    reference_id INTEGER, batch_code TEXT, notes TEXT, created_at INTEGER
+  )`,
 ];
 
 export async function ensureTables() {
   for (const sql of TABLE_STATEMENTS) {
     await client.execute(sql);
   }
+
+  // Add columns safely to databases created before the Beimma procurement model.
+  const productInfo = await client.execute("PRAGMA table_info(products)");
+  const existing = new Set(productInfo.rows.map((row) => String(row.name)));
+  const additions: Array<[string, string]> = [
+    ["wholesale_price", "REAL"],
+    ["retail_price", "REAL"],
+    ["reorder_level", "REAL NOT NULL DEFAULT 0"],
+  ];
+  for (const [name, definition] of additions) {
+    if (!existing.has(name)) await client.execute("ALTER TABLE products ADD COLUMN " + name + " " + definition);
+  }
 }
+
 

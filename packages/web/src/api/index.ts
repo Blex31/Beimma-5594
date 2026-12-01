@@ -8,6 +8,7 @@ import { addresses } from './routes/addresses';
 import { riders } from './routes/riders';
 import { promos } from './routes/promos';
 import { admin } from './routes/admin';
+import { procurement } from './routes/procurement';
 import { seed, runSeed } from './routes/seed';
 import { db, ensureTables } from './database';
 import * as schema from './database/schema';
@@ -48,6 +49,7 @@ const app = new Hono()
   .route('/riders', riders)
   .route('/promos', promos)
   .route('/admin', admin)
+  .route('/procurement', procurement)
   .route('/seed', seed);
 
 export type AppType = typeof app;

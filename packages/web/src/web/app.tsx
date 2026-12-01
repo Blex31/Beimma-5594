@@ -6,6 +6,7 @@ import CheckoutPage from "./pages/checkout";
 import OrdersPage from "./pages/orders";
 import TrackPage from "./pages/track";
 import AdminPage from "./pages/admin";
+import ProcurementPage from "./pages/procurement";
 import RiderPage from "./pages/rider";
 import { Provider } from "./components/provider";
 import { AgentFeedback } from "@runablehq/website-runtime";
@@ -22,6 +23,7 @@ function App() {
         <Route path="/orders" component={OrdersPage} />
         <Route path="/track/:id" component={TrackPage} />
         <Route path="/admin" component={AdminPage} />
+        <Route path="/admin/procurement" component={ProcurementPage} />
         <Route path="/rider" component={RiderPage} />
       </Switch>
       {import.meta.env.DEV && <AgentFeedback />}
