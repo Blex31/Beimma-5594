@@ -8,7 +8,7 @@ import { useCustomerMode } from "../../lib/customer-mode";
 
 function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
   const queryClient = useQueryClient();
-  const quantityStep = /kg|litre|liter|(^|\\s)l($|\\s)/i.test(item.product?.unit || "") ? 0.5 : 1;
+  const quantityStep = /kg|litre|liter/i.test(item.product?.unit || "") ? 0.5 : 1;
 
   const updateQty = useMutation({
     mutationFn: async (quantity: number) => {
