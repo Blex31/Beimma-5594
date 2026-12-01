@@ -4,9 +4,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
 import { Minus, Plus, Trash2, ShoppingCart } from "lucide-react-native";
+import { useCustomerMode } from "../../lib/customer-mode";
 
 function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
   const queryClient = useQueryClient();
+  const quantityStep = /kg|litre|liter|(^|\\s)l($|\\s)/i.test(item.product?.unit || "") ? 0.5 : 1;
 
   const updateQty = useMutation({
     mutationFn: async (quantity: number) => {
@@ -51,7 +53,7 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <TouchableOpacity
-              onPress={() => item.quantity > 1 ? updateQty.mutate(item.quantity - 1) : remove.mutate()}
+              onPress={() => item.quantity > quantityStep ? updateQty.mutate(Number((item.quantity - quantityStep).toFixed(3))) : remove.mutate()}
               style={{
                 width: 28, height: 28, backgroundColor: "#f3f4f6", borderRadius: 14,
                 alignItems: "center", justifyContent: "center",
@@ -64,7 +66,7 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
               {item.quantity}
             </Text>
             <TouchableOpacity
-              onPress={() => updateQty.mutate(item.quantity + 1)}
+              onPress={() => updateQty.mutate(Number((item.quantity + quantityStep).toFixed(3)))}
               style={{
                 width: 28, height: 28, backgroundColor: "#38A3A5", borderRadius: 14,
                 alignItems: "center", justifyContent: "center",
@@ -119,7 +121,7 @@ export default function CartScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
         <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 }}>
-          <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>Cart</Text>
+          <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>{mode === "mama_mboga" ? "Shop restock list" : "Cart"}</Text>
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
           <View style={{
