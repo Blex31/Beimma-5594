@@ -58,6 +58,7 @@ export default function ProductDetailPage() {
   if(!product) return <Layout><div className="py-20 text-center"><p className="font-semibold">Product not found</p><Link to="/products" className="mt-3 inline-block text-[#23676A]">Browse products</Link></div></Layout>;
 
   const available=Number(product.stock ?? 0);
+  const quantityStep = /kg|litre|liter/i.test(product.unit || "") ? 0.5 : 1;
   const comparable={id:product.id,name:product.name,price:product.price,image:product.image,unit:product.unit,rating:product.rating,stock:available};
   return <Layout>
     <div className="mb-5"><Link to="/products" className="inline-flex items-center gap-2 text-sm font-medium text-[#23676A]"><ArrowLeft size={16}/> Back to produce</Link></div>
@@ -71,7 +72,7 @@ export default function ProductDetailPage() {
         <p className="mt-4 leading-relaxed text-slate-600">{product.description || "Quality produce selected and supplied by Beimma."}</p>
         <div className="mt-5 flex items-center gap-2 text-sm">{available>0?<><PackageCheck size={17} className="text-emerald-600"/><span className="font-semibold text-emerald-700">Available: {available} {product.unit}</span></>:<><PackageCheck size={17} className="text-amber-600"/><span className="font-semibold text-amber-700">Currently unavailable</span></>}</div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <div className="flex items-center rounded-xl border border-slate-200"><button type="button" aria-label="Decrease quantity" onClick={()=>setQuantity(q=>Math.max(1,Number((q-0.5).toFixed(3))))} className="p-3"><Minus size={15}/></button><span className="min-w-10 text-center text-sm font-semibold">{quantity}</span><button type="button" aria-label="Increase quantity" onClick={()=>setQuantity(q=>Number((q+0.5).toFixed(3)))} className="p-3"><Plus size={15}/></button></div>
+          <div className="flex items-center rounded-xl border border-slate-200"><button type="button" aria-label="Decrease quantity" onClick={()=>setQuantity(q=>Math.max(quantityStep,Number((q-quantityStep).toFixed(3))))} className="p-3"><Minus size={15}/></button><span className="min-w-10 text-center text-sm font-semibold">{quantity}</span><button type="button" aria-label="Increase quantity" onClick={()=>setQuantity(q=>Number((q+quantityStep).toFixed(3)))} className="p-3"><Plus size={15}/></button></div>
           <button onClick={()=>cartMutation.mutate()} disabled={cartMutation.isPending || available<quantity} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#23676A] px-5 py-3 text-sm font-semibold text-white disabled:opacity-40"><ShoppingCart size={17}/>{cartMutation.isPending?"Adding…":"Add to cart"}</button>
           <button onClick={()=>wishlistMutation.mutate()} aria-label={saved?"Remove from saved items":"Save for later"} className="rounded-xl border border-slate-200 p-3 text-[#23676A]"><Heart size={18} fill={saved?"#DC2626":"none"} color={saved?"#DC2626":"#23676A"}/></button>
           <button onClick={()=>toggle(comparable)} aria-pressed={isCompared(product.id)} className="rounded-xl border border-slate-200 p-3 text-[#23676A]"><Scale size={18}/></button>
