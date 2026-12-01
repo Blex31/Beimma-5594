@@ -46,7 +46,7 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
           per {item.product?.unit}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-          <Text style={{ fontSize: 14, fontWeight: "bold", color: "#16a34a" }}>
+          <Text style={{ fontSize: 14, fontWeight: "bold", color: "#38A3A5" }}>
             KES {(item.product?.price * item.quantity).toFixed(0)}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -66,7 +66,7 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
             <TouchableOpacity
               onPress={() => updateQty.mutate(item.quantity + 1)}
               style={{
-                width: 28, height: 28, backgroundColor: "#16a34a", borderRadius: 14,
+                width: 28, height: 28, backgroundColor: "#38A3A5", borderRadius: 14,
                 alignItems: "center", justifyContent: "center",
               }}
               disabled={updateQty.isPending}
@@ -110,7 +110,7 @@ export default function CartScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#38A3A5" />
       </SafeAreaView>
     );
   }
@@ -123,21 +123,21 @@ export default function CartScreen() {
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
           <View style={{
-            width: 80, height: 80, backgroundColor: "#dcfce7", borderRadius: 40,
+            width: 80, height: 80, backgroundColor: "#E6F2EF", borderRadius: 40,
             alignItems: "center", justifyContent: "center", marginBottom: 16,
           }}>
-            <ShoppingCart size={36} color="#16a34a" />
+            <ShoppingCart size={36} color="#38A3A5" />
           </View>
           <Text style={{ fontSize: 18, fontWeight: "600", color: "#374151", textAlign: "center" }}>
             Your cart is empty
           </Text>
           <Text style={{ fontSize: 14, color: "#9ca3af", marginTop: 8, textAlign: "center" }}>
-            Add products to get started with your grocery order
+            Add produce to start your order
           </Text>
           <TouchableOpacity
             onPress={() => router.push("/(tabs)/categories" as any)}
             style={{
-              marginTop: 24, backgroundColor: "#16a34a", borderRadius: 12,
+              marginTop: 24, backgroundColor: "#38A3A5", borderRadius: 12,
               paddingHorizontal: 24, paddingVertical: 14,
             }}
           >
@@ -177,7 +177,7 @@ export default function CartScreen() {
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
           <Text style={{ fontSize: 14, color: "#6b7280" }}>Delivery fee</Text>
-          <Text style={{ fontSize: 14, color: deliveryFee === 0 ? "#16a34a" : "#111827", fontWeight: "500" }}>
+          <Text style={{ fontSize: 14, color: deliveryFee === 0 ? "#38A3A5" : "#111827", fontWeight: "500" }}>
             {deliveryFee === 0 ? "FREE" : `KES ${deliveryFee}`}
           </Text>
         </View>
@@ -186,7 +186,7 @@ export default function CartScreen() {
             backgroundColor: "#f0fdf4", borderRadius: 8, padding: 8, marginBottom: 8,
             flexDirection: "row", alignItems: "center",
           }}>
-            <Text style={{ fontSize: 12, color: "#16a34a" }}>
+            <Text style={{ fontSize: 12, color: "#38A3A5" }}>
               Add KES {1000 - subtotal} more for free delivery
             </Text>
           </View>
@@ -196,12 +196,12 @@ export default function CartScreen() {
           borderTopWidth: 1, borderTopColor: "#f3f4f6", paddingTop: 12, marginBottom: 16,
         }}>
           <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Total</Text>
-          <Text style={{ fontSize: 16, fontWeight: "bold", color: "#16a34a" }}>KES {total}</Text>
+          <Text style={{ fontSize: 16, fontWeight: "bold", color: "#38A3A5" }}>KES {total}</Text>
         </View>
         <TouchableOpacity
           onPress={() => router.push("/checkout" as any)}
           style={{
-            backgroundColor: "#16a34a", borderRadius: 14, paddingVertical: 16,
+            backgroundColor: "#38A3A5", borderRadius: 14, paddingVertical: 16,
             alignItems: "center",
           }}
         >
