@@ -7,9 +7,9 @@ import { Package, ChevronRight, RotateCcw, Clock } from "lucide-react";
 const STATUS_COLORS: Record<string, string> = {
   pending: "#f59e0b",
   confirmed: "#3b82f6",
-  preparing: "#f97316",
+  preparing: "#FFDA63",
   out_for_delivery: "#8b5cf6",
-  delivered: "#16a34a",
+  delivered: "#38A3A5",
   cancelled: "#ef4444",
 };
 
@@ -91,7 +91,7 @@ export default function OrdersPage() {
                     {new Date(order.createdAt).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                   </div>
                 </div>
-                <p className="font-bold text-lg" style={{ color: "#16a34a" }}>KES {order.total?.toFixed(0)}</p>
+                <p className="font-bold text-lg" style={{ color: "#38A3A5" }}>KES {order.total?.toFixed(0)}</p>
               </div>
 
               {order.items?.length > 0 && (
@@ -116,7 +116,7 @@ export default function OrdersPage() {
                 {["confirmed", "preparing", "out_for_delivery"].includes(order.status) && (
                   <Link to={`/track/${order.id}`}>
                     <button className="flex items-center gap-1.5 text-sm font-medium px-4 py-2 rounded-full transition-all"
-                      style={{ background: "#dcfce7", color: "#16a34a" }}>
+                      style={{ background: "#E6F2EF", color: "#38A3A5" }}>
                       <Package size={14} /> Track Order
                     </button>
                   </Link>
@@ -126,7 +126,7 @@ export default function OrdersPage() {
                     onClick={() => reorder.mutate(order.items)}
                     disabled={reorder.isPending}
                     className="flex items-center gap-1.5 text-sm font-medium px-4 py-2 rounded-full transition-all"
-                    style={{ background: "#f0fdf4", color: "#16a34a" }}>
+                    style={{ background: "#F5F5DC", color: "#38A3A5" }}>
                     <RotateCcw size={14} /> {reorder.isPending ? "Adding..." : "Reorder"}
                   </button>
                 )}
