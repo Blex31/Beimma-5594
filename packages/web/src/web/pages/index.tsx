@@ -5,6 +5,7 @@ import { ProductCard } from "../components/ProductCard";
 import { Link, useLocation } from "wouter";
 import { Clock, Shield, Truck, ChevronRight, Zap, Star, Package } from "lucide-react";
 import { Skeleton, ProductGridSkeleton } from "../components/ui/Skeleton";
+import { PromoCarousel } from "../components/PromoCarousel";
 
 export default function HomePage() {
   const [, navigate] = useLocation();
@@ -125,6 +126,8 @@ export default function HomePage() {
           <div className="text-5xl">🥬</div>
         </div>
       </div>
+
+      <PromoCarousel />
 
       {/* Categories */}
       <section className="mb-8">
