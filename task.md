@@ -9,10 +9,10 @@ There is no farmer-facing platform or supplier self-service portal. Supplier rec
 ## Implemented on feature branch
 
 - [x] Existing web storefront and Expo mobile customer app retained.
-- [x] Beimma name and primary teal brand direction applied to core web storefront and Expo home.
+- [x] Beimma name and brand direction applied across the web storefront/delivery screens and the full Expo customer ordering flow.
 - [x] Internal supplier directory.
 - [x] Purchase orders with product lines, quantity, purchase cost, expected delivery and transport cost.
-- [x] Goods receipts with receiver, accepted/rejected quantity and batch reference.
+- [x] Goods receipts with receiver, accepted/rejected quantity, batch reference and rejection reason.
 - [x] Rejected quantities are recorded but are not added to available inventory.
 - [x] Inventory summary, low-stock attention and recent movement history.
 - [x] Web admin product form captures retail price, wholesale price and reorder level.
@@ -31,7 +31,7 @@ There is no farmer-facing platform or supplier self-service portal. Supplier rec
 - [x] Web workspace typecheck and production build passed in GitHub Actions.
 - [x] Expo TypeScript check passed in GitHub Actions.
 - [x] Expo Doctor passed in GitHub Actions after dependency, config and workspace install corrections.
-- [ ] Final commit after multi-line purchase order UI change awaiting latest CI result.
+- [x] Latest CI after multi-line purchase order UI, rejection reasons and full web/mobile rebrand passed (run 46749576538).
 - [ ] Android/iOS EAS preview builds.
 - [ ] Real-device testing.
 
