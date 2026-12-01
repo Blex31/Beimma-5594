@@ -6,10 +6,10 @@ import { useEffect, useState } from "react";
 import { Phone, Star, Package, Truck, CheckCircle, Clock, ChefHat } from "lucide-react";
 
 const STATUS_STEPS = [
-  { key: "confirmed", label: "Order Confirmed", icon: <CheckCircle size={16} />, color: "#16a34a" },
-  { key: "preparing", label: "Preparing Order", icon: <ChefHat size={16} />, color: "#f97316" },
+  { key: "confirmed", label: "Order Confirmed", icon: <CheckCircle size={16} />, color: "#38A3A5" },
+  { key: "preparing", label: "Preparing Order", icon: <ChefHat size={16} />, color: "#FFDA63" },
   { key: "out_for_delivery", label: "Out for Delivery", icon: <Truck size={16} />, color: "#0284c7" },
-  { key: "delivered", label: "Delivered!", icon: <Package size={16} />, color: "#16a34a" },
+  { key: "delivered", label: "Delivered!", icon: <Package size={16} />, color: "#38A3A5" },
 ];
 
 function SimulatedMap({ rider, order }: { rider: any; order: any }) {
@@ -51,10 +51,10 @@ function SimulatedMap({ rider, order }: { rider: any; order: any }) {
         <div className="absolute transition-all duration-1000 ease-out"
           style={{ left: `${riderPos.x}%`, top: `${riderPos.y}%`, transform: "translate(-50%,-100%)" }}>
           <div className="flex flex-col items-center">
-            <div className="bg-white rounded-full px-2 py-0.5 text-xs font-semibold shadow-md mb-1 whitespace-nowrap" style={{ color: "#16a34a" }}>
+            <div className="bg-white rounded-full px-2 py-0.5 text-xs font-semibold shadow-md mb-1 whitespace-nowrap" style={{ color: "#38A3A5" }}>
               🏍️ {rider.name?.split(" ")[0]}
             </div>
-            <div className="w-4 h-4 rounded-full shadow-lg animate-pulse-green" style={{ background: "#16a34a" }} />
+            <div className="w-4 h-4 rounded-full shadow-lg animate-pulse-green" style={{ background: "#38A3A5" }} />
           </div>
         </div>
       )}
@@ -62,22 +62,22 @@ function SimulatedMap({ rider, order }: { rider: any; order: any }) {
       {/* Destination */}
       <div className="absolute" style={{ left: "75%", top: "30%", transform: "translate(-50%,-100%)" }}>
         <div className="flex flex-col items-center">
-          <div className="text-xs font-semibold bg-white rounded-full px-2 py-0.5 shadow-md mb-1" style={{ color: "#f97316" }}>📍 Your Location</div>
-          <div className="w-4 h-4 rounded-full" style={{ background: "#f97316" }} />
+          <div className="text-xs font-semibold bg-white rounded-full px-2 py-0.5 shadow-md mb-1" style={{ color: "#FFDA63" }}>📍 Your Location</div>
+          <div className="w-4 h-4 rounded-full" style={{ background: "#FFDA63" }} />
         </div>
       </div>
 
       {/* Store */}
       <div className="absolute" style={{ left: "20%", top: "70%", transform: "translate(-50%,-100%)" }}>
         <div className="flex flex-col items-center">
-          <div className="text-xs font-semibold bg-white rounded-full px-2 py-0.5 shadow-md mb-1">🏪 Darco Store</div>
+          <div className="text-xs font-semibold bg-white rounded-full px-2 py-0.5 shadow-md mb-1">🏪 Beimma Fulfilment Hub</div>
           <div className="w-3 h-3 rounded-full bg-gray-400" />
         </div>
       </div>
 
       {/* ETA badge */}
       <div className="absolute bottom-3 right-3 bg-white rounded-xl px-3 py-2 shadow-md flex items-center gap-2">
-        <Clock size={14} style={{ color: "#16a34a" }} />
+        <Clock size={14} style={{ color: "#38A3A5" }} />
         <span className="text-xs font-bold text-gray-900">~{Math.max(2, Math.round(30 - (trail.length * 2)))} min</span>
       </div>
     </div>
@@ -143,7 +143,7 @@ export default function TrackPage() {
           </div>
           {order.status !== "delivered" && nextStatusMap[order.status] && (
             <button onClick={() => advanceStatus.mutate(nextStatusMap[order.status])}
-              className="btn-outline text-xs px-3 py-2" style={{ borderColor: "#16a34a", color: "#16a34a" }}>
+              className="btn-outline text-xs px-3 py-2" style={{ borderColor: "#38A3A5", color: "#38A3A5" }}>
               Simulate Next
             </button>
           )}
@@ -183,7 +183,7 @@ export default function TrackPage() {
         {/* Rider info */}
         {rider && order.status !== "delivered" && (
           <div className="card p-5 mb-5 flex items-center gap-4 animate-fade-up">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: "#dcfce7" }}>
+            <div className="w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: "#E6F2EF" }}>
               🏍️
             </div>
             <div className="flex-1">
@@ -198,8 +198,8 @@ export default function TrackPage() {
               </div>
             </div>
             <a href={`tel:${rider.phone}`}>
-              <button className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: "#dcfce7" }}>
-                <Phone size={18} style={{ color: "#16a34a" }} />
+              <button className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: "#E6F2EF" }}>
+                <Phone size={18} style={{ color: "#38A3A5" }} />
               </button>
             </a>
           </div>
@@ -214,7 +214,7 @@ export default function TrackPage() {
               return (
                 <div key={item.id} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: "#16a34a" }}>
+                    <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: "#38A3A5" }}>
                       {item.quantity}
                     </span>
                     <span className="text-gray-700">{snap.name || `Product #${item.productId}`}</span>
@@ -228,7 +228,7 @@ export default function TrackPage() {
             <div className="flex justify-between text-gray-500"><span>Subtotal</span><span>KES {order.subtotal?.toFixed(0)}</span></div>
             <div className="flex justify-between text-gray-500"><span>Delivery</span><span>KES {order.deliveryFee?.toFixed(0)}</span></div>
             {order.discount > 0 && <div className="flex justify-between text-green-700"><span>Discount</span><span>-KES {order.discount?.toFixed(0)}</span></div>}
-            <div className="flex justify-between font-bold text-base pt-1 border-t"><span>Total</span><span style={{ color: "#16a34a" }}>KES {order.total?.toFixed(0)}</span></div>
+            <div className="flex justify-between font-bold text-base pt-1 border-t"><span>Total</span><span style={{ color: "#38A3A5" }}>KES {order.total?.toFixed(0)}</span></div>
           </div>
         </div>
 
