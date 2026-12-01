@@ -211,7 +211,7 @@ export default function CartScreen() {
           }}
         >
           <Text style={{ color: "white", fontWeight: "bold", fontSize: 16 }}>
-            Proceed to Checkout
+            {mode === "mama_mboga" ? "Continue with catalogue prices" : "Proceed to Checkout"}
           </Text>
         </TouchableOpacity>
       </View>
