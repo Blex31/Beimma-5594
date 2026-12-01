@@ -26,6 +26,26 @@ export const admin = new Hono()
     const allOrders = await db.select().from(schema.orders).orderBy(desc(schema.orders.createdAt));
     return c.json({ orders: allOrders }, 200);
   })
+  .get("/business-quote-requests", async (c) => {
+    const requests = await db.select().from(schema.businessQuoteRequests).orderBy(desc(schema.businessQuoteRequests.createdAt));
+    const enriched = await Promise.all(requests.map(async (request) => ({
+      ...request,
+      items: await db.select().from(schema.businessQuoteItems).where(eq(schema.businessQuoteItems.quoteRequestId, request.id)),
+    })));
+    return c.json({ requests: enriched }, 200);
+  })
+  .patch("/business-quote-requests/:id/status", async (c) => {
+    const id = Number(c.req.param("id"));
+    const body = await c.req.json();
+    const status = typeof body?.status === "string" ? body.status : "";
+    if (!Number.isInteger(id) || id < 1 || !["pending", "contacted", "quoted", "closed"].includes(status)) {
+      return c.json({ error: "Invalid request or status." }, 400);
+    }
+    const [existing] = await db.select().from(schema.businessQuoteRequests).where(eq(schema.businessQuoteRequests.id, id));
+    if (!existing) return c.json({ error: "Quote request not found." }, 404);
+    await db.update(schema.businessQuoteRequests).set({ status }).where(eq(schema.businessQuoteRequests.id, id));
+    return c.json({ success: true }, 200);
+  })
   .get("/products", async (c) => {
     const products = await db.select().from(schema.products);
     return c.json({ products }, 200);
