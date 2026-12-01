@@ -79,7 +79,7 @@ export const orderItems = sqliteTable("order_items", {
   orderId: integer("order_id").references(() => orders.id),
   productId: integer("product_id").references(() => products.id),
   productSnapshot: text("product_snapshot"), // JSON
-  quantity: integer("quantity").notNull(),
+  quantity: real("quantity").notNull(),
   price: real("price").notNull(),
 });
 
@@ -87,7 +87,7 @@ export const cartItems = sqliteTable("cart_items", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   sessionId: text("session_id").notNull(),
   productId: integer("product_id").references(() => products.id),
-  quantity: integer("quantity").notNull().default(1),
+  quantity: real("quantity").notNull().default(1),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });
 

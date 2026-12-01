@@ -96,14 +96,14 @@ const TABLE_STATEMENTS = [
     order_id INTEGER REFERENCES orders(id),
     product_id INTEGER REFERENCES products(id),
     product_snapshot TEXT,
-    quantity INTEGER NOT NULL,
+    quantity REAL NOT NULL,
     price REAL NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS cart_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL,
     product_id INTEGER REFERENCES products(id),
-    quantity INTEGER NOT NULL DEFAULT 1,
+    quantity REAL NOT NULL DEFAULT 1,
     created_at INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS rider_locations (
