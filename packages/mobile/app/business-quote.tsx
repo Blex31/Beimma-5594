@@ -14,11 +14,12 @@ const inputStyle = {
 
 export default function BusinessQuoteScreen() {
   const sessionId = getSessionId();
+  const customer = getCustomerProfile();
   const router = useRouter();
-  const [businessName,setBusinessName] = useState("");
-  const [contactName,setContactName] = useState("");
-  const [phone,setPhone] = useState("");
-  const [location,setLocation] = useState("");
+  const [businessName,setBusinessName] = useState(customer?.businessName || "");
+  const [contactName,setContactName] = useState(customer?.fullName || "");
+  const [phone,setPhone] = useState(customer?.phone || "");
+  const [location,setLocation] = useState(customer?.businessLocation || "");
   const [fulfilment,setFulfilment] = useState<"delivery"|"pickup">("delivery");
   const [notes,setNotes] = useState("");
   const [success,setSuccess] = useState<any>(null);
@@ -30,20 +31,33 @@ export default function BusinessQuoteScreen() {
   const items = cart.data?.items ?? [];
   const request = useMutation({
     mutationFn:async()=>{
-      const response = await api.business["quote-requests"].$post({
-        json:{
+      const token = getCustomerToken();
+      if (!token) throw new Error("Sign in with your Mama Mboga or business account before requesting bulk pricing.");
+      const response = await fetch(`${API_BASE_URL}/api/business/quote-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
           businessName,contactName,phone,location,fulfilment,notes,
           items:items.map((item:any)=>({productId:item.productId ?? item.product?.id,quantity:Number(item.quantity)})),
-        } as any,
+        }),
       });
-      if(!response.ok){
-        const payload = await response.json();
-        throw new Error(payload.error || "Could not send the request.");
-      }
-      return response.json();
+      const payload = await response.json();
+      if(!response.ok) throw new Error(payload.error || "Could not send the request.");
+      return payload;
     },
     onSuccess:(data:any)=>setSuccess(data),
   });
+
+  if (!customer || customer.accountType !== "mama_mboga" || !getCustomerToken()) {
+    return <SafeAreaView style={{flex:1,backgroundColor:"#f8fafc",justifyContent:"center",padding:22}}>
+      <View style={{backgroundColor:"white",borderRadius:22,padding:24,alignItems:"center"}}>
+        <Text style={{fontSize:34}}>🥬</Text>
+        <Text style={{marginTop:12,fontSize:21,fontWeight:"bold",color:"#111827",textAlign:"center"}}>Business account required</Text>
+        <Text style={{marginTop:8,fontSize:13,lineHeight:20,color:"#6b7280",textAlign:"center"}}>Sign in with a Mama Mboga or business account to request bulk pricing. Your business details will be taken from your registered account.</Text>
+        <TouchableOpacity onPress={()=>router.push("/auth" as any)} style={{marginTop:18,backgroundColor:"#23676A",borderRadius:12,paddingVertical:13,paddingHorizontal:24}}><Text style={{color:"white",fontWeight:"bold"}}>Sign in / Create account</Text></TouchableOpacity>
+      </View>
+    </SafeAreaView>;
+  }
 
   if(success?.request) return <SafeAreaView style={{flex:1,backgroundColor:"#f8fafc",justifyContent:"center",padding:22}}>
     <View style={{backgroundColor:"white",borderRadius:24,padding:24,alignItems:"center"}}>
