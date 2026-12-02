@@ -222,11 +222,37 @@ export const orderEvents = sqliteTable("order_events", {
 });
 
 
+// Customer accounts distinguish household shoppers from business buyers.
+// Business accounts start in pending_review and receive no wholesale entitlement by default.
+export const customerAccounts = sqliteTable("customer_accounts", {
+  id: text("id").primaryKey(),
+  fullName: text("full_name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  accountType: text("account_type").notNull().default("retail"), // retail | mama_mboga
+  businessName: text("business_name"),
+  businessType: text("business_type"),
+  businessLocation: text("business_location"),
+  approvalStatus: text("approval_status").notNull().default("not_required"), // not_required | pending_review | approved | rejected
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const customerSessions = sqliteTable("customer_sessions", {
+  id: text("id").primaryKey(),
+  customerId: text("customer_id").notNull().references(() => customerAccounts.id),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
 // Mama Mboga and other business buyers can request bulk quotes without
 // exposing internal wholesale rates or reserving stock.
 export const businessQuoteRequests = sqliteTable("business_quote_requests", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   reference: text("reference").notNull().unique(),
+  customerId: text("customer_id").references(() => customerAccounts.id),
   businessName: text("business_name").notNull(),
   contactName: text("contact_name").notNull(),
   phone: text("phone").notNull(),
