@@ -1,15 +1,16 @@
 import { Link, useLocation } from "wouter";
 import { ShoppingCart, MapPin, Search, Menu, X, Leaf, Heart } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
-import { useCustomerMode } from "../lib/customer-mode";
+import { getStoredCustomer, subscribeToCustomerChanges, type CustomerProfile } from "../lib/customer-auth";
 
 export function Navbar() {
   const [location, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const { mode, setMode } = useCustomerMode();
+  const [customer, setCustomer] = useState<CustomerProfile | null>(() => getStoredCustomer());
+  useEffect(() => subscribeToCustomerChanges(() => setCustomer(getStoredCustomer())), []);
   const sessionId = typeof window !== "undefined" ? getSessionId() : "default";
 
   const wishlist = useQuery({
@@ -62,7 +63,7 @@ export function Navbar() {
 
           {/* Right */}
           <div className="flex items-center gap-3">
-            <button onClick={() => setMode(mode === "retail" ? "mama_mboga" : "retail")} className="hidden md:inline-flex rounded-full border border-[#B5DDDA] bg-[#E6F2EF] px-3 py-2 text-xs font-semibold text-[#23676A]">{mode === "retail" ? "Shopping for home" : "Shopping for my shop"}</button>
+            <Link to={customer ? "/profile" : "/signup"}><button className="hidden md:inline-flex rounded-full border border-[#B5DDDA] bg-[#E6F2EF] px-3 py-2 text-xs font-semibold text-[#23676A]">{customer ? (customer.accountType === "mama_mboga" ? "My business account" : "My retail account") : "Sign up / Sign in"}</button></Link>
             <Link to="/orders">
               <button className="hidden sm:flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#23676A] transition-colors font-medium">
                 <MapPin size={16} />
@@ -109,7 +110,7 @@ export function Navbar() {
             <div className="flex gap-4 px-1">
               <Link to="/products"><span className="text-sm font-medium text-gray-700">Products</span></Link>
               <Link to="/profile"><span className="text-sm font-medium text-gray-700">Saved</span></Link>
-              <button onClick={() => setMode(mode === "retail" ? "mama_mboga" : "retail")} className="text-sm font-medium text-[#23676A]">{mode === "retail" ? "Shop for my business" : "Shop for home"}</button>
+              <Link to={customer ? "/profile" : "/signup"}><span className="text-sm font-medium text-[#23676A]">{customer ? "My account" : "Sign up / Sign in"}</span></Link>
               <Link to="/orders"><span className="text-sm font-medium text-gray-700">Orders</span></Link>
               <Link to="/admin"><span className="text-sm font-medium text-gray-700">Admin</span></Link>
             </div>
