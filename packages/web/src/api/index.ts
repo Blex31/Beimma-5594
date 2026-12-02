@@ -31,7 +31,7 @@ async function initializeDatabase() {
 
 const app = new Hono()
   .basePath('api')
-  .use(cors({ origin: (origin) => origin ?? "*", credentials: true, exposeHeaders: ["set-auth-token"] }))
+  .use(cors({ origin: (origin) => origin ?? "*", credentials: true, allowHeaders: ["Content-Type", "Authorization"], exposeHeaders: ["set-auth-token"] }))
   .use('*', async (c, next) => {
     if (!initPromise) {
       initPromise = initializeDatabase().catch((err) => {
