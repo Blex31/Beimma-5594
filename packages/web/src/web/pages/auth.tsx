@@ -1,4 +1,5 @@
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Leaf, ShoppingBasket, Store, ArrowRight, ShieldCheck } from "lucide-react";
 import { saveCustomerSession } from "../lib/customer-auth";
