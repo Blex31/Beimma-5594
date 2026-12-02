@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
 import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star } from "lucide-react-native";
-import { setCustomerAccountType, useCustomerMode } from "../../lib/customer-mode";
+import { setCustomerAccountType } from "../../lib/customer-mode";
 import { clearCustomerSession, getCustomerProfile } from "../../lib/customer-auth";
 
 const PROMO_COLORS = ["#E6F2EF", "#dbeafe", "#fef3c7", "#fce7f3", "#ede9fe"];
@@ -46,7 +46,6 @@ function NavItem({ icon, label, onPress, last = false }: { icon: React.ReactNode
 export default function ProfileScreen() {
   const sessionId = getSessionId();
   const router = useRouter();
-  const { mode } = useCustomerMode();
   const customer = getCustomerProfile();
 
   const { data: ordersData } = useQuery({
