@@ -5,9 +5,12 @@ import { ProductCard } from "../components/ProductCard";
 import { Link, useLocation } from "wouter";
 import { Clock, Shield, Truck, ChevronRight, Zap, Star, Package } from "lucide-react";
 import { Skeleton, ProductGridSkeleton } from "../components/ui/Skeleton";
+import { PromoCarousel } from "../components/PromoCarousel";
+import { useCustomerMode } from "../lib/customer-mode";
 
 export default function HomePage() {
   const [, navigate] = useLocation();
+  const { mode, setMode } = useCustomerMode();
 
   const { data: catData, isLoading: catsLoading } = useQuery({
     queryKey: ["categories"],
@@ -40,7 +43,7 @@ export default function HomePage() {
     <Layout>
       {/* Hero Banner */}
       <div className="relative rounded-2xl overflow-hidden mb-8 animate-fade-up"
-        style={{ background: "linear-gradient(135deg, #14532d 0%, #16a34a 60%, #4ade80 100%)", minHeight: "220px" }}>
+        style={{ background: "linear-gradient(135deg, #23676A 0%, #38A3A5 60%, #75C7BD 100%)", minHeight: "220px" }}>
         <div className="absolute inset-0 opacity-10">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="absolute rounded-full"
@@ -55,25 +58,24 @@ export default function HomePage() {
         <div className="relative z-10 p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-medium mb-3">
-              <Zap size={12} /> Flash delivery in Nairobi
+              <Zap size={12} /> {mode === "mama_mboga" ? "MAMA MBOGA · SMALL BUSINESS SUPPLY" : "RETAIL · FRESH PRODUCE FOR HOME"}
             </div>
             <h1 className="text-3xl md:text-4xl font-bold text-white leading-tight mb-2">
-              Fresh Groceries<br />
-              <span style={{ color: "#86efac" }}>Delivered Fast</span>
+              {mode === "mama_mboga" ? <>Restock Your Shop<br /><span style={{ color: "#FFDA63" }}>With Beimma</span></> : <>Quality Produce<br /><span style={{ color: "#FFDA63" }}>For Your Home</span></>}
             </h1>
             <p className="text-green-100 text-sm mb-6 max-w-xs">
-              Order fresh produce, dairy, bakery & more. Delivered to your door in under 30 minutes.
+              {mode === "mama_mboga" ? "Build your restock list, tell us your market and request bulk pricing for your shop." : "Shop fresh produce for your household, with clear product units and simple checkout."}
             </p>
             <div className="flex gap-3 flex-wrap">
-              <Link to="/products">
+              <Link to={mode === "mama_mboga" ? "/products?buyer=mama_mboga" : "/products"}>
                 <button className="bg-white font-semibold px-6 py-2.5 rounded-full text-sm transition-all hover:bg-green-50 hover:scale-105"
-                  style={{ color: "#16a34a" }}>
-                  Shop Now
+                  style={{ color: "#38A3A5" }}>
+                  {mode === "mama_mboga" ? "Build my restock list" : "Shop for home"}
                 </button>
               </Link>
-              <Link to="/orders">
+              <Link to={mode === "mama_mboga" ? "/business-quote" : "/orders"}>
                 <button className="border-2 border-white/50 text-white font-semibold px-6 py-2.5 rounded-full text-sm hover:bg-white/10 transition-all">
-                  Track Order
+                  {mode === "mama_mboga" ? "Request bulk pricing" : "View my orders"}
                 </button>
               </Link>
             </div>
@@ -82,15 +84,41 @@ export default function HomePage() {
         </div>
       </div>
 
+
+      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="mb-3">
+          <h2 className="font-bold text-slate-900">How are you shopping with Beimma?</h2>
+          <p className="mt-1 text-sm text-slate-500">Choose the experience that fits your needs. You can switch at any time.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" onClick={() => setMode("retail")} aria-pressed={mode === "retail"} className={mode === "retail" ? "rounded-xl border border-[#38A3A5] bg-[#E6F2EF] p-4 text-left" : "rounded-xl border border-slate-200 p-4 text-left hover:border-[#B5DDDA]"}>
+            <span className="text-2xl">🏡</span>
+            <span className="mt-2 block font-bold text-slate-900">Shopping for home</span>
+            <span className="mt-1 block text-sm text-slate-600">Everyday retail quantities, simple basket and checkout.</span>
+            <span className="mt-3 block text-xs font-bold text-[#23676A]">{mode === "retail" ? "SELECTED" : "Choose retail"}</span>
+          </button>
+          <button type="button" onClick={() => setMode("mama_mboga")} aria-pressed={mode === "mama_mboga"} className={mode === "mama_mboga" ? "rounded-xl border border-[#38A3A5] bg-[#E6F2EF] p-4 text-left" : "rounded-xl border border-slate-200 p-4 text-left hover:border-[#B5DDDA]"}>
+            <span className="text-2xl">🥬</span>
+            <span className="mt-2 block font-bold text-slate-900">Mama Mboga / my shop</span>
+            <span className="mt-1 block text-sm text-slate-600">Build a restock list and request pricing for larger quantities.</span>
+            <span className="mt-3 block text-xs font-bold text-[#23676A]">{mode === "mama_mboga" ? "SELECTED" : "Choose business supply"}</span>
+          </button>
+        </div>
+        {mode === "mama_mboga" && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F5F5DC] p-3">
+          <p className="text-sm text-[#23676A]">Bulk prices are confirmed by Beimma after we review your restock request.</p>
+          <Link to="/business-quote" className="text-sm font-bold text-[#23676A] underline">Request bulk pricing</Link>
+        </div>}
+      </section>
+
       {/* Stats Bar */}
       <div className="grid grid-cols-3 gap-4 mb-8 animate-fade-up" style={{ animationDelay: "0.1s" }}>
         {[
-          { icon: <Clock size={20} color="#16a34a" />, label: "30 min delivery", sub: "Average time" },
-          { icon: <Shield size={20} color="#16a34a" />, label: "100% Fresh", sub: "Quality guaranteed" },
-          { icon: <Truck size={20} color="#16a34a" />, label: "Free delivery", sub: "Orders over KES 1000" },
+          { icon: <Clock size={20} color="#38A3A5" />, label: "Clear product units", sub: "Know what you are buying" },
+          { icon: <Shield size={20} color="#38A3A5" />, label: "Quality checked", sub: "Quality guaranteed" },
+          { icon: <Truck size={20} color="#38A3A5" />, label: "Delivery or collection", sub: "Confirm options at checkout" },
         ].map((stat, i) => (
           <div key={i} className="card p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "#dcfce7" }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "#E6F2EF" }}>
               {stat.icon}
             </div>
             <div className="hidden sm:block">
@@ -104,34 +132,36 @@ export default function HomePage() {
         ))}
       </div>
 
-      {/* Promo Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-        <div className="rounded-2xl p-5 flex items-center justify-between overflow-hidden relative"
-          style={{ background: "linear-gradient(135deg, #f97316, #fb923c)" }}>
+      {/* Customer paths */}
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#F5F5DC] p-5">
           <div>
-            <span className="badge bg-white/30 text-white mb-2">Limited Time</span>
-            <p className="text-white font-bold text-lg">Use code <span className="bg-white/20 px-2 py-0.5 rounded-lg">WELCOME20</span></p>
-            <p className="text-orange-100 text-sm mt-1">20% off your first order</p>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[#23676A]">For households</p>
+            <p className="text-lg font-bold text-[#23676A]">Shop for your home</p>
+            <p className="mt-1 text-sm text-slate-600">Choose the produce and quantities you need for everyday meals.</p>
+            <Link to="/products" className="mt-3 inline-flex text-sm font-bold text-[#23676A] underline">Browse retail produce</Link>
           </div>
-          <div className="text-5xl">🎉</div>
+          <div className="text-4xl">🏡</div>
         </div>
-        <div className="rounded-2xl p-5 flex items-center justify-between overflow-hidden relative"
-          style={{ background: "linear-gradient(135deg, #0284c7, #0ea5e9)" }}>
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#E6F2EF] p-5">
           <div>
-            <span className="badge bg-white/30 text-white mb-2">Daily Deal</span>
-            <p className="text-white font-bold text-lg">Fresh produce sale</p>
-            <p className="text-blue-100 text-sm mt-1">Up to 30% off vegetables & fruits</p>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[#23676A]">For Mama Mboga & shops</p>
+            <p className="text-lg font-bold text-[#23676A]">Restock with Beimma</p>
+            <p className="mt-1 text-sm text-slate-600">Build your list and request pricing for larger quantities.</p>
+            <Link to="/business-quote" className="mt-3 inline-flex text-sm font-bold text-[#23676A] underline">Request bulk pricing</Link>
           </div>
-          <div className="text-5xl">🥬</div>
+          <div className="text-4xl">🥬</div>
         </div>
       </div>
+
+      <PromoCarousel />
 
       {/* Categories */}
       <section className="mb-8">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Shop by Category</h2>
+          <h2 className="text-xl font-bold text-gray-900">Shop fresh produce</h2>
           <Link to="/products">
-            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
               View all <ChevronRight size={16} />
             </button>
           </Link>
@@ -155,7 +185,7 @@ export default function HomePage() {
                 style={{ animationDelay: `${i * 0.05}s` }}
               >
                 <div className="w-16 h-16 rounded-full flex items-center justify-center text-2xl transition-all group-hover:scale-110 shadow-sm"
-                  style={{ background: "#dcfce7", border: "2px solid #bbf7d0" }}>
+                  style={{ background: "#E6F2EF", border: "2px solid #B5DDDA" }}>
                   {catIcons[cat.name] || cat.icon || "🛒"}
                 </div>
                 <span className="text-xs font-medium text-gray-700 group-hover:text-green-700 transition-colors whitespace-nowrap">
@@ -177,7 +207,7 @@ export default function HomePage() {
               <span className="badge badge-orange">Ends Soon</span>
             </div>
             <Link to="/products?flashSale=true">
-              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
                 See all <ChevronRight size={16} />
               </button>
             </Link>
@@ -198,7 +228,7 @@ export default function HomePage() {
             <h2 className="text-xl font-bold text-gray-900">Best Sellers</h2>
           </div>
           <Link to="/products?bestSeller=true">
-            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+            <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
               See all <ChevronRight size={16} />
             </button>
           </Link>
@@ -219,11 +249,11 @@ export default function HomePage() {
         <section className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Package size={20} style={{ color: "#16a34a" }} />
+              <Package size={20} style={{ color: "#38A3A5" }} />
               <h2 className="text-xl font-bold text-gray-900">Just In</h2>
             </div>
             <Link to="/products?featured=true">
-              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#16a34a" }}>
+              <button className="flex items-center gap-1 text-sm font-medium" style={{ color: "#38A3A5" }}>
                 See all <ChevronRight size={16} />
               </button>
             </Link>

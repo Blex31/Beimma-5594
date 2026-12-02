@@ -3,27 +3,23 @@ import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq, desc } from "drizzle-orm";
 
+const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
+
 export const orders = new Hono()
   .get("/", async (c) => {
     const userId = c.req.query("userId") || "guest";
-    const allOrders = await db.select().from(schema.orders)
-      .where(eq(schema.orders.userId, userId))
-      .orderBy(desc(schema.orders.createdAt));
-
-    const enriched = await Promise.all(allOrders.map(async (order) => {
-      const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id));
-      return { ...order, items };
-    }));
-
+    const rows = await db.select().from(schema.orders).where(eq(schema.orders.userId, userId)).orderBy(desc(schema.orders.createdAt));
+    const enriched = await Promise.all(rows.map(async (order) => ({
+      ...order,
+      items: await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id)),
+    })));
     return c.json({ orders: enriched }, 200);
   })
   .get("/:id", async (c) => {
-    const id = parseInt(c.req.param("id"));
+    const id = Number(c.req.param("id"));
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
     if (!order) return c.json({ error: "Not found" }, 404);
-
     const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
-    
     let rider = null;
     if (order.riderId) {
       const [r] = await db.select().from(schema.riders).where(eq(schema.riders.id, order.riderId));
@@ -32,101 +28,123 @@ export const orders = new Hono()
         rider = { ...r, location: loc };
       }
     }
-
     return c.json({ order, items, rider }, 200);
   })
   .post("/", async (c) => {
     const body = await c.req.json();
-    const { sessionId, addressId, promoCode, scheduledFor, notes, userId } = body;
-
-    // Validate promo
-    let discount = 0;
-    let validPromo = null;
-    if (promoCode) {
-      const [promo] = await db.select().from(schema.promoCodes).where(eq(schema.promoCodes.code, promoCode.toUpperCase()));
-      if (promo && promo.isActive) {
-        validPromo = promo;
-      }
-    }
-
-    // Get cart items
-    const cartItems = await db.select().from(schema.cartItems).where(eq(schema.cartItems.sessionId, sessionId));
-    if (cartItems.length === 0) return c.json({ error: "Cart is empty" }, 400);
-
-    const itemsWithProducts = await Promise.all(cartItems.map(async (item) => {
-      const [product] = await db.select().from(schema.products).where(eq(schema.products.id, item.productId!));
-      return { ...item, product };
-    }));
-
-    const subtotal = itemsWithProducts.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
-    const deliveryFee = 50;
-
-    if (validPromo) {
-      if (subtotal >= (validPromo.minOrder || 0)) {
-        if (validPromo.discountType === "percent") {
-          discount = (subtotal * validPromo.discountValue) / 100;
-        } else {
-          discount = validPromo.discountValue;
-        }
-      }
-    }
-
-    const total = subtotal + deliveryFee - discount;
-
-    // Get address
+    const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
+    if (!sessionId) return c.json({ error: "A valid cart session is required." }, 400);
+    const promoCode = typeof body?.promoCode === "string" ? body.promoCode.trim().toUpperCase() : "";
+    const addressId = body?.addressId ? Number(body.addressId) : null;
+    const scheduledFor = body?.scheduledFor ? new Date(body.scheduledFor) : null;
+    if (scheduledFor && Number.isNaN(scheduledFor.getTime())) return c.json({ error: "Scheduled delivery time is invalid." }, 400);
     let addressSnapshot = null;
     if (addressId) {
-      const [addr] = await db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
-      if (addr) addressSnapshot = JSON.stringify(addr);
+      const [address] = await db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
+      if (!address) return c.json({ error: "Delivery address not found." }, 404);
+      addressSnapshot = JSON.stringify(address);
     }
-
-    // Assign a rider
     const [availableRider] = await db.select().from(schema.riders).where(eq(schema.riders.status, "available"));
+    const now = new Date();
+    const estimatedDelivery = new Date(Date.now() + 30 * 60 * 1000);
 
-    const estimatedDelivery = new Date(Date.now() + 30 * 60 * 1000); // 30 mins
+    try {
+      const order = await db.transaction(async (tx) => {
+        const cartItems = await tx.select().from(schema.cartItems).where(eq(schema.cartItems.sessionId, sessionId));
+        if (cartItems.length === 0) throw new Error("CART_EMPTY");
+        const lines: Array<{ item: typeof schema.cartItems.$inferSelect; product: typeof schema.products.$inferSelect }> = [];
+        for (const item of cartItems) {
+          const [product] = await tx.select().from(schema.products).where(eq(schema.products.id, item.productId!));
+          if (!product) throw new Error("PRODUCT_MISSING");
+          if (!Number.isFinite(item.quantity) || item.quantity <= 0) throw new Error("INVALID_CART_QUANTITY");
+          if (item.quantity > product.stock) throw new Error("INSUFFICIENT_STOCK:" + product.name + ":" + product.stock);
+          lines.push({ item, product });
+        }
 
-    const [order] = await db.insert(schema.orders).values({
-      userId: userId || "guest",
-      status: "confirmed",
-      total,
-      subtotal,
-      deliveryFee,
-      discount,
-      promoCode: promoCode || null,
-      addressId: addressId || null,
-      addressSnapshot,
-      scheduledFor: scheduledFor ? new Date(scheduledFor) : null,
-      estimatedDelivery,
-      notes: notes || null,
-      riderId: availableRider?.id || null,
-    }).returning();
+        const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.item.quantity, 0);
+        let discount = 0;
+        let validPromo: typeof schema.promoCodes.$inferSelect | null = null;
+        if (promoCode) {
+          const [promo] = await tx.select().from(schema.promoCodes).where(eq(schema.promoCodes.code, promoCode));
+          const notExpired = !promo?.expiresAt || promo.expiresAt.getTime() > Date.now();
+          const underLimit = promo?.maxUses == null || (promo.usedCount || 0) < promo.maxUses;
+          if (promo?.isActive && notExpired && underLimit && subtotal >= (promo.minOrder || 0)) {
+            validPromo = promo;
+            discount = promo.discountType === "percent" ? subtotal * promo.discountValue / 100 : promo.discountValue;
+          }
+        }
+        discount = Math.min(discount, subtotal + 50);
+        const deliveryFee = 50;
+        const total = Math.max(0, subtotal + deliveryFee - discount);
+        const [created] = await tx.insert(schema.orders).values({
+          userId: typeof body?.userId === "string" ? body.userId : "guest",
+          status: "confirmed", total, subtotal, deliveryFee, discount,
+          promoCode: validPromo ? validPromo.code : null,
+          addressId, addressSnapshot,
+          scheduledFor, estimatedDelivery, notes: typeof body?.notes === "string" ? body.notes.trim() || null : null,
+          riderId: availableRider?.id || null, createdAt: now, updatedAt: now,
+        }).returning();
 
-    // Insert order items
-    await db.insert(schema.orderItems).values(
-      itemsWithProducts.map(i => ({
-        orderId: order.id,
-        productId: i.productId,
-        productSnapshot: JSON.stringify(i.product),
-        quantity: i.quantity,
-        price: i.product.price,
-      }))
-    );
-
-    // Clear cart
-    await db.delete(schema.cartItems).where(eq(schema.cartItems.sessionId, sessionId));
-
-    // Increment promo usage
-    if (validPromo) {
-      await db.update(schema.promoCodes)
-        .set({ usedCount: (validPromo.usedCount || 0) + 1 })
-        .where(eq(schema.promoCodes.id, validPromo.id));
+        for (const line of lines) {
+          const newStock = line.product.stock - line.item.quantity;
+          await tx.update(schema.products).set({ stock: newStock }).where(eq(schema.products.id, line.product.id));
+          const { wholesalePrice: _internalWholesalePrice, ...publicSnapshot } = line.product;
+          await tx.insert(schema.orderItems).values({
+            orderId: created.id, productId: line.product.id,
+            productSnapshot: JSON.stringify(publicSnapshot), quantity: line.item.quantity, price: line.product.price,
+          });
+          await tx.insert(schema.stockMovements).values({
+            productId: line.product.id, movementType: "sale", quantityChange: -line.item.quantity,
+            referenceType: "order", referenceId: created.id, notes: "Stock reserved for customer order", createdAt: now,
+          });
+        }
+        await tx.delete(schema.cartItems).where(eq(schema.cartItems.sessionId, sessionId));
+        if (validPromo) {
+          await tx.update(schema.promoCodes).set({ usedCount: (validPromo.usedCount || 0) + 1 })
+            .where(eq(schema.promoCodes.id, validPromo.id));
+        }
+        return created;
+      });
+      return c.json({ order }, 201);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "CART_EMPTY") return c.json({ error: "Cart is empty." }, 400);
+      if (message === "PRODUCT_MISSING") return c.json({ error: "A product in your cart is no longer available." }, 409);
+      if (message === "INVALID_CART_QUANTITY") return c.json({ error: "A cart quantity is invalid." }, 400);
+      if (message.startsWith("INSUFFICIENT_STOCK:")) {
+        const parts = message.split(":");
+        return c.json({ error: "Not enough stock for " + parts[1] + ". Available: " + parts[2] + "." }, 409);
+      }
+      throw error;
     }
-
-    return c.json({ order }, 201);
   })
   .patch("/:id/status", async (c) => {
-    const id = parseInt(c.req.param("id"));
-    const { status } = await c.req.json();
+    const id = Number(c.req.param("id"));
+    const body = await c.req.json();
+    const status = typeof body?.status === "string" ? body.status : "";
+    if (!Number.isInteger(id) || id < 1 || !validStatuses.includes(status)) return c.json({ error: "Invalid order or status." }, 400);
+    const [current] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
+    if (!current) return c.json({ error: "Order not found." }, 404);
+    if (current.status === "cancelled" && status !== "cancelled") return c.json({ error: "A cancelled order cannot be reopened." }, 409);
+    if (status === "cancelled" && current.status !== "cancelled") {
+      if (["out_for_delivery", "delivered"].includes(current.status)) return c.json({ error: "This order is already in delivery. Record a return before restocking." }, 409);
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        const items = await tx.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
+        for (const item of items) {
+          if (!item.productId) continue;
+          const [product] = await tx.select().from(schema.products).where(eq(schema.products.id, item.productId));
+          if (!product) continue;
+          await tx.update(schema.products).set({ stock: product.stock + item.quantity }).where(eq(schema.products.id, product.id));
+          await tx.insert(schema.stockMovements).values({
+            productId: product.id, movementType: "cancelled_order_restock", quantityChange: item.quantity,
+            referenceType: "order", referenceId: id, notes: "Stock returned after order cancellation", createdAt: now,
+          });
+        }
+        await tx.update(schema.orders).set({ status, updatedAt: now }).where(eq(schema.orders.id, id));
+      });
+      return c.json({ success: true }, 200);
+    }
     await db.update(schema.orders).set({ status, updatedAt: new Date() }).where(eq(schema.orders.id, id));
     return c.json({ success: true }, 200);
   });

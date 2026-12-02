@@ -2,11 +2,11 @@
 @import "tailwindcss";
 
 :root {
-  --primary: #16a34a;
-  --primary-light: #dcfce7;
-  --primary-dark: #14532d;
-  --accent: #f97316;
-  --accent-light: #fff7ed;
+  --primary: #38A3A5;
+  --primary-light: #E6F2EF;
+  --primary-dark: #23676A;
+  --accent: #FFDA63;
+  --accent-light: #FFF7D7;
   --bg: #f9fafb;
   --surface: #ffffff;
   --border: #e5e7eb;
@@ -34,7 +34,7 @@ body {
   cursor: pointer;
   transition: all 0.2s;
 }
-.btn-primary:hover { background-color: #15803d; transform: translateY(-1px); }
+.btn-primary:hover { background-color: #23676A; transform: translateY(-1px); }
 .btn-primary:active { transform: translateY(0); }
 
 .btn-outline {
@@ -83,8 +83,8 @@ body {
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes pulse-green {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(56, 163, 165, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(56, 163, 165, 0); }
 }
 @keyframes rider-move {
   0% { transform: translate(0, 0); }

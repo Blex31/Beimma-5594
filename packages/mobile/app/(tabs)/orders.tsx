@@ -10,7 +10,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
   confirmed:  { label: "Confirmed",  color: "#2563eb", bg: "#dbeafe" },
   picking:    { label: "Picking",    color: "#7c3aed", bg: "#ede9fe" },
   on_the_way: { label: "On the way", color: "#0891b2", bg: "#cffafe" },
-  delivered:  { label: "Delivered",  color: "#16a34a", bg: "#dcfce7" },
+  delivered:  { label: "Delivered",  color: "#38A3A5", bg: "#E6F2EF" },
   cancelled:  { label: "Cancelled",  color: "#dc2626", bg: "#fee2e2" },
 };
 
@@ -90,7 +90,7 @@ function OrderCard({ order }: { order: any }) {
       {/* Total */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <Text style={{ fontSize: 13, color: "#6b7280" }}>Total</Text>
-        <Text style={{ fontSize: 15, fontWeight: "bold", color: "#16a34a" }}>
+        <Text style={{ fontSize: 15, fontWeight: "bold", color: "#38A3A5" }}>
           KES {order.total}
         </Text>
       </View>
@@ -102,7 +102,7 @@ function OrderCard({ order }: { order: any }) {
             onPress={() => router.push(`/track/${order.id}` as any)}
             style={{
               flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
-              gap: 6, backgroundColor: "#16a34a", borderRadius: 10, paddingVertical: 10,
+              gap: 6, backgroundColor: "#38A3A5", borderRadius: 10, paddingVertical: 10,
             }}
           >
             <MapPin size={14} color="white" />
@@ -157,15 +157,15 @@ export default function OrdersScreen() {
 
       {isLoading ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <ActivityIndicator size="large" color="#16a34a" />
+          <ActivityIndicator size="large" color="#38A3A5" />
         </View>
       ) : orders.length === 0 ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
           <View style={{
-            width: 80, height: 80, backgroundColor: "#dcfce7", borderRadius: 40,
+            width: 80, height: 80, backgroundColor: "#E6F2EF", borderRadius: 40,
             alignItems: "center", justifyContent: "center", marginBottom: 16,
           }}>
-            <Package size={36} color="#16a34a" />
+            <Package size={36} color="#38A3A5" />
           </View>
           <Text style={{ fontSize: 18, fontWeight: "600", color: "#374151", textAlign: "center" }}>
             No orders yet
@@ -176,7 +176,7 @@ export default function OrdersScreen() {
           <TouchableOpacity
             onPress={() => router.push("/(tabs)" as any)}
             style={{
-              marginTop: 24, backgroundColor: "#16a34a", borderRadius: 12,
+              marginTop: 24, backgroundColor: "#38A3A5", borderRadius: 12,
               paddingHorizontal: 24, paddingVertical: 14,
             }}
           >

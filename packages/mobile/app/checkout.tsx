@@ -15,7 +15,7 @@ const ADDRESSES = [
 ];
 
 const TIME_SLOTS = [
-  { label: "ASAP (~30 min)", value: "asap" },
+  { label: "Next available delivery slot", value: "asap" },
   { label: "In 1 hour", value: "1h" },
   { label: "In 2 hours", value: "2h" },
   { label: "Tomorrow morning", value: "tomorrow" },
@@ -95,7 +95,7 @@ export default function CheckoutScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#38A3A5" />
       </SafeAreaView>
     );
   }
@@ -121,7 +121,7 @@ export default function CheckoutScreen() {
           shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
         }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <MapPin size={18} color="#16a34a" />
+            <MapPin size={18} color="#38A3A5" />
             <Text style={{ fontSize: 16, fontWeight: "600", color: "#111827" }}>Delivery Address</Text>
           </View>
 
@@ -136,8 +136,8 @@ export default function CheckoutScreen() {
             >
               <View style={{
                 width: 18, height: 18, borderRadius: 9, borderWidth: 2,
-                borderColor: address === addr && !showCustom ? "#16a34a" : "#d1d5db",
-                backgroundColor: address === addr && !showCustom ? "#16a34a" : "white",
+                borderColor: address === addr && !showCustom ? "#38A3A5" : "#d1d5db",
+                backgroundColor: address === addr && !showCustom ? "#38A3A5" : "white",
                 alignItems: "center", justifyContent: "center",
               }}>
                 {address === addr && !showCustom && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "white" }} />}
@@ -152,8 +152,8 @@ export default function CheckoutScreen() {
           >
             <View style={{
               width: 18, height: 18, borderRadius: 9, borderWidth: 2,
-              borderColor: showCustom ? "#16a34a" : "#d1d5db",
-              backgroundColor: showCustom ? "#16a34a" : "white",
+              borderColor: showCustom ? "#38A3A5" : "#d1d5db",
+              backgroundColor: showCustom ? "#38A3A5" : "white",
               alignItems: "center", justifyContent: "center",
             }}>
               {showCustom && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "white" }} />}
@@ -182,7 +182,7 @@ export default function CheckoutScreen() {
           shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
         }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <Clock size={18} color="#16a34a" />
+            <Clock size={18} color="#38A3A5" />
             <Text style={{ fontSize: 16, fontWeight: "600", color: "#111827" }}>Delivery Time</Text>
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -192,9 +192,9 @@ export default function CheckoutScreen() {
                 onPress={() => setTimeSlot(slot.value)}
                 style={{
                   paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-                  backgroundColor: timeSlot === slot.value ? "#16a34a" : "#f3f4f6",
+                  backgroundColor: timeSlot === slot.value ? "#38A3A5" : "#f3f4f6",
                   borderWidth: 1,
-                  borderColor: timeSlot === slot.value ? "#16a34a" : "#e5e7eb",
+                  borderColor: timeSlot === slot.value ? "#38A3A5" : "#e5e7eb",
                 }}
               >
                 <Text style={{
@@ -212,7 +212,7 @@ export default function CheckoutScreen() {
           shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
         }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <Tag size={18} color="#16a34a" />
+            <Tag size={18} color="#38A3A5" />
             <Text style={{ fontSize: 16, fontWeight: "600", color: "#111827" }}>Promo Code</Text>
           </View>
           {appliedPromo ? (
@@ -220,9 +220,9 @@ export default function CheckoutScreen() {
               flexDirection: "row", alignItems: "center", gap: 10,
               backgroundColor: "#f0fdf4", borderRadius: 10, padding: 12,
             }}>
-              <CheckCircle size={18} color="#16a34a" />
+              <CheckCircle size={18} color="#38A3A5" />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: "#16a34a" }}>{promoCode} applied!</Text>
+                <Text style={{ fontSize: 14, fontWeight: "600", color: "#38A3A5" }}>{promoCode} applied!</Text>
                 <Text style={{ fontSize: 12, color: "#6b7280" }}>
                   Saving KES {promoDiscount}
                 </Text>
@@ -251,7 +251,7 @@ export default function CheckoutScreen() {
                   onPress={() => applyPromo.mutate()}
                   disabled={!promoCode.trim() || applyPromo.isPending}
                   style={{
-                    backgroundColor: promoCode.trim() ? "#16a34a" : "#e5e7eb",
+                    backgroundColor: promoCode.trim() ? "#38A3A5" : "#e5e7eb",
                     borderRadius: 10, paddingHorizontal: 16, alignItems: "center", justifyContent: "center",
                   }}
                 >
@@ -291,20 +291,20 @@ export default function CheckoutScreen() {
           </View>
           <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
             <Text style={{ fontSize: 13, color: "#6b7280" }}>Delivery</Text>
-            <Text style={{ fontSize: 13, color: deliveryFee === 0 ? "#16a34a" : "#374151" }}>
+            <Text style={{ fontSize: 13, color: deliveryFee === 0 ? "#38A3A5" : "#374151" }}>
               {deliveryFee === 0 ? "FREE" : `KES ${deliveryFee}`}
             </Text>
           </View>
           {promoDiscount > 0 && (
             <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-              <Text style={{ fontSize: 13, color: "#16a34a" }}>Promo discount</Text>
-              <Text style={{ fontSize: 13, color: "#16a34a" }}>-KES {promoDiscount}</Text>
+              <Text style={{ fontSize: 13, color: "#38A3A5" }}>Promo discount</Text>
+              <Text style={{ fontSize: 13, color: "#38A3A5" }}>-KES {promoDiscount}</Text>
             </View>
           )}
           <View style={{ height: 1, backgroundColor: "#f3f4f6", marginVertical: 10 }} />
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Total</Text>
-            <Text style={{ fontSize: 16, fontWeight: "bold", color: "#16a34a" }}>KES {total}</Text>
+            <Text style={{ fontSize: 16, fontWeight: "bold", color: "#38A3A5" }}>KES {total}</Text>
           </View>
         </View>
       </ScrollView>
@@ -325,7 +325,7 @@ export default function CheckoutScreen() {
           }}
           disabled={placeOrder.isPending || items.length === 0}
           style={{
-            backgroundColor: items.length === 0 ? "#d1d5db" : "#16a34a",
+            backgroundColor: items.length === 0 ? "#d1d5db" : "#38A3A5",
             borderRadius: 14, paddingVertical: 16, alignItems: "center",
           }}
         >

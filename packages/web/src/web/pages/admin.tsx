@@ -16,7 +16,7 @@ export default function AdminPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders">("overview");
   const [showAddProduct, setShowAddProduct] = useState(false);
-  const [newProduct, setNewProduct] = useState({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false });
+  const [newProduct, setNewProduct] = useState({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false, wholesalePrice: "", reorderLevel: "0" });
 
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
@@ -64,13 +64,16 @@ export default function AdminPage() {
           price: parseFloat(newProduct.price),
           originalPrice: newProduct.originalPrice ? parseFloat(newProduct.originalPrice) : null,
           categoryId: newProduct.categoryId ? parseInt(newProduct.categoryId) : null,
+          wholesalePrice: newProduct.wholesalePrice ? parseFloat(newProduct.wholesalePrice) : null,
+          retailPrice: parseFloat(newProduct.price),
+          reorderLevel: parseFloat(newProduct.reorderLevel || "0"),
         }
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       setShowAddProduct(false);
-      setNewProduct({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false });
+      setNewProduct({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false, wholesalePrice: "", reorderLevel: "0" });
     },
   });
 
@@ -99,7 +102,7 @@ export default function AdminPage() {
                 <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: "#16a34a" }}>
                   <Leaf size={18} color="white" />
                 </div>
-                <span className="font-bold text-lg" style={{ color: "#14532d" }}>Darco</span>
+                <span className="font-bold text-lg" style={{ color: "#14532d" }}>Beimma</span>
               </div>
             </Link>
             <p className="text-xs text-gray-400 mt-1">Admin Dashboard</p>
@@ -112,6 +115,7 @@ export default function AdminPage() {
                 {t.icon} {t.label}
               </button>
             ))}
+            <Link to="/admin/procurement"><button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-500 hover:bg-gray-50 transition-all"><Package size={16} /> Procurement & Inventory</button></Link>
           </nav>
           <div className="p-3 border-t border-gray-100">
             <Link to="/rider">
@@ -235,6 +239,8 @@ export default function AdminPage() {
                       className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
                     <input type="number" placeholder="Original Price" value={newProduct.originalPrice} onChange={e => setNewProduct({ ...newProduct, originalPrice: e.target.value })}
                       className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
+                    <input type="number" min="0" step="0.01" placeholder="Wholesale price (KES)" value={newProduct.wholesalePrice} onChange={e => setNewProduct({ ...newProduct, wholesalePrice: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
+                    <input type="number" min="0" step="0.001" placeholder="Reorder level" value={newProduct.reorderLevel} onChange={e => setNewProduct({ ...newProduct, reorderLevel: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
                     <input placeholder="Unit (kg/piece/etc)" value={newProduct.unit} onChange={e => setNewProduct({ ...newProduct, unit: e.target.value })}
                       className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
                     <input placeholder="Image URL" value={newProduct.image} onChange={e => setNewProduct({ ...newProduct, image: e.target.value })}

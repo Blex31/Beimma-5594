@@ -43,7 +43,7 @@ export default function ProductDetailScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#38A3A5" />
       </SafeAreaView>
     );
   }
@@ -61,6 +61,7 @@ export default function ProductDetailScreen() {
     );
   }
 
+  const quantityStep = /kg|litre|liter/i.test(product.unit || "") ? 0.5 : 1;
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
@@ -90,7 +91,7 @@ export default function ProductDetailScreen() {
           {product.isFlashSale && (
             <View style={{
               position: "absolute", top: 16, right: 16,
-              backgroundColor: "#f97316", borderRadius: 20,
+              backgroundColor: "#FFDA63", borderRadius: 20,
               flexDirection: "row", alignItems: "center", gap: 4,
               paddingHorizontal: 10, paddingVertical: 5,
             }}>
@@ -104,8 +105,8 @@ export default function ProductDetailScreen() {
         <View style={{ backgroundColor: "white", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -20, padding: 20 }}>
           {/* Category badge */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <View style={{ backgroundColor: "#dcfce7", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontSize: 12, color: "#16a34a", fontWeight: "500" }}>{product.category}</Text>
+            <View style={{ backgroundColor: "#E6F2EF", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "500" }}>{product.category}</Text>
             </View>
             {!product.inStock && (
               <View style={{ backgroundColor: "#fee2e2", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
@@ -119,7 +120,7 @@ export default function ProductDetailScreen() {
 
           {/* Price */}
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10, marginBottom: 20 }}>
-            <Text style={{ fontSize: 28, fontWeight: "bold", color: "#16a34a" }}>KES {product.price}</Text>
+            <Text style={{ fontSize: 28, fontWeight: "bold", color: "#38A3A5" }}>KES {product.price}</Text>
             {product.originalPrice && (
               <>
                 <Text style={{ fontSize: 18, color: "#9ca3af", textDecorationLine: "line-through" }}>
@@ -143,7 +144,7 @@ export default function ProductDetailScreen() {
           {/* Info tiles */}
           <View style={{ flexDirection: "row", gap: 12, marginBottom: 24 }}>
             {[
-              { icon: "⚡", title: "30 min", sub: "Delivery" },
+              { icon: "⚡", title: "Scheduled", sub: "Delivery" },
               { icon: "✅", title: "Fresh", sub: "Guaranteed" },
               { icon: "🔄", title: "Easy", sub: "Returns" },
             ].map((tile) => (
@@ -173,14 +174,14 @@ export default function ProductDetailScreen() {
           {/* Qty control */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#f3f4f6", borderRadius: 12, padding: 6 }}>
             <TouchableOpacity
-              onPress={() => setQty(Math.max(1, qty - 1))}
+              onPress={() => setQty(Math.max(quantityStep, Number((qty - quantityStep).toFixed(3))))}
               style={{ width: 32, height: 32, backgroundColor: "white", borderRadius: 10, alignItems: "center", justifyContent: "center" }}
             >
               <Minus size={16} color="#374151" />
             </TouchableOpacity>
             <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827", minWidth: 24, textAlign: "center" }}>{qty}</Text>
             <TouchableOpacity
-              onPress={() => setQty(qty + 1)}
+              onPress={() => setQty(Number((qty + quantityStep).toFixed(3)))}
               style={{ width: 32, height: 32, backgroundColor: "white", borderRadius: 10, alignItems: "center", justifyContent: "center" }}
             >
               <Plus size={16} color="#374151" />
@@ -193,7 +194,7 @@ export default function ProductDetailScreen() {
             disabled={addToCart.isPending}
             style={{
               flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-              backgroundColor: "#16a34a", borderRadius: 12, paddingVertical: 14,
+              backgroundColor: "#38A3A5", borderRadius: 12, paddingVertical: 14,
             }}
           >
             <ShoppingCart size={18} color="white" />

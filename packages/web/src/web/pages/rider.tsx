@@ -67,17 +67,17 @@ export default function RiderPage() {
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
           <Link to="/">
             <div className="flex items-center gap-2 cursor-pointer">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "#16a34a" }}>
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "#38A3A5" }}>
                 <Leaf size={14} color="white" />
               </div>
-              <span className="font-bold" style={{ color: "#14532d" }}>Darco Rider</span>
+              <span className="font-bold" style={{ color: "#23676A" }}>Beimma Delivery Team</span>
             </div>
           </Link>
           {currentRider && (
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-500">{currentRider.name?.split(" ")[0]}</span>
               <span className="badge text-white text-xs px-2 py-0.5 rounded-full"
-                style={{ background: currentRider.status === "available" ? "#16a34a" : currentRider.status === "busy" ? "#f97316" : "#6b7280" }}>
+                style={{ background: currentRider.status === "available" ? "#38A3A5" : currentRider.status === "busy" ? "#FFDA63" : "#6b7280" }}>
                 {currentRider.status}
               </span>
             </div>
@@ -93,7 +93,7 @@ export default function RiderPage() {
             {riders.map((r: any) => (
               <button key={r.id} onClick={() => setRiderId(r.id)}
                 className="px-3 py-1.5 rounded-full text-sm font-medium transition-all"
-                style={{ background: riderId === r.id ? "#16a34a" : "#f3f4f6", color: riderId === r.id ? "white" : "#374151" }}>
+                style={{ background: riderId === r.id ? "#38A3A5" : "#f3f4f6", color: riderId === r.id ? "white" : "#374151" }}>
                 {r.name?.split(" ")[0]}
               </button>
             ))}
@@ -110,7 +110,7 @@ export default function RiderPage() {
             {["available", "busy", "offline"].map(s => (
               <button key={s} onClick={() => updateStatus.mutate(s)}
                 className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all capitalize"
-                style={{ background: currentRider?.status === s ? (s === "available" ? "#16a34a" : s === "busy" ? "#f97316" : "#6b7280") : "#f3f4f6", color: currentRider?.status === s ? "white" : "#374151" }}>
+                style={{ background: currentRider?.status === s ? (s === "available" ? "#38A3A5" : s === "busy" ? "#FFDA63" : "#6b7280") : "#f3f4f6", color: currentRider?.status === s ? "white" : "#374151" }}>
                 {s}
               </button>
             ))}
@@ -129,13 +129,13 @@ export default function RiderPage() {
             <div className="absolute transition-all duration-3000 ease-linear"
               style={{ left: `${riderPos.x}%`, top: `${riderPos.y}%`, transform: "translate(-50%,-50%)" }}>
               <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg shadow-lg animate-pulse-green"
-                style={{ background: "white", border: "3px solid #16a34a" }}>
+                style={{ background: "white", border: "3px solid #38A3A5" }}>
                 🏍️
               </div>
             </div>
 
             <div className="absolute bottom-2 left-2 bg-white/90 rounded-lg px-2 py-1 text-xs font-medium shadow-sm flex items-center gap-1">
-              <Navigation size={10} style={{ color: "#16a34a" }} />
+              <Navigation size={10} style={{ color: "#38A3A5" }} />
               Live tracking active
             </div>
           </div>
@@ -150,7 +150,7 @@ export default function RiderPage() {
         {/* Active orders */}
         <div>
           <h2 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
-            <Package size={18} style={{ color: "#16a34a" }} /> Active Deliveries ({activeOrders.length})
+            <Package size={18} style={{ color: "#38A3A5" }} /> Active Deliveries ({activeOrders.length})
           </h2>
           {activeOrders.length === 0 ? (
             <div className="card p-8 text-center">
@@ -169,7 +169,7 @@ export default function RiderPage() {
                     </div>
                     {addr && (
                       <div className="flex items-center gap-1.5 text-sm text-gray-500 mb-2">
-                        <MapPin size={13} style={{ color: "#16a34a" }} />
+                        <MapPin size={13} style={{ color: "#38A3A5" }} />
                         {addr.street}, {addr.area || addr.city}
                       </div>
                     )}
@@ -181,7 +181,7 @@ export default function RiderPage() {
                       {order.status === "confirmed" && (
                         <button onClick={() => updateOrderStatus.mutate({ id: order.id, status: "preparing" })}
                           className="flex-1 text-sm font-medium py-2 rounded-xl transition-all"
-                          style={{ background: "#f97316", color: "white" }}>
+                          style={{ background: "#FFDA63", color: "white" }}>
                           Start Preparing
                         </button>
                       )}
@@ -195,7 +195,7 @@ export default function RiderPage() {
                       {order.status === "out_for_delivery" && (
                         <button onClick={() => updateOrderStatus.mutate({ id: order.id, status: "delivered" })}
                           className="flex-1 text-sm font-medium py-2 rounded-xl transition-all"
-                          style={{ background: "#16a34a", color: "white" }}>
+                          style={{ background: "#38A3A5", color: "white" }}>
                           <CheckCircle size={14} className="inline mr-1" /> Mark Delivered
                         </button>
                       )}

@@ -72,7 +72,7 @@ function SimulatedMap({ status }: { status: string }) {
         left: origin.x, top: origin.y,
         width: Math.sqrt(Math.pow(riderPos.x - origin.x, 2) + Math.pow(riderPos.y - origin.y, 2)),
         height: 3,
-        backgroundColor: "#16a34a",
+        backgroundColor: "#38A3A5",
         transform: [{
           rotate: `${Math.atan2(riderPos.y - origin.y, riderPos.x - origin.x) * (180 / Math.PI)}deg`,
         }],
@@ -84,7 +84,7 @@ function SimulatedMap({ status }: { status: string }) {
       {!isDelivered && (
         <View style={{ position: "absolute", left: riderPos.x - 16, top: riderPos.y - 16 }}>
           <View style={{
-            width: 32, height: 32, backgroundColor: "#f97316", borderRadius: 16,
+            width: 32, height: 32, backgroundColor: "#FFDA63", borderRadius: 16,
             alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "white",
             shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 4,
           }}>
@@ -110,7 +110,7 @@ function SimulatedMap({ status }: { status: string }) {
           backgroundColor: "rgba(22,163,74,0.15)", alignItems: "center", justifyContent: "center",
         }}>
           <Text style={{ fontSize: 40 }}>🎉</Text>
-          <Text style={{ fontSize: 14, fontWeight: "bold", color: "#16a34a" }}>Delivered!</Text>
+          <Text style={{ fontSize: 14, fontWeight: "bold", color: "#38A3A5" }}>Delivered!</Text>
         </View>
       )}
 
@@ -122,7 +122,7 @@ function SimulatedMap({ status }: { status: string }) {
           flexDirection: "row", alignItems: "center", gap: 4,
           shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2,
         }}>
-          <Clock size={12} color="#16a34a" />
+          <Clock size={12} color="#38A3A5" />
           <Text style={{ fontSize: 12, fontWeight: "600", color: "#374151" }}>
             {status === "pending" ? "~35 min" : status === "confirmed" ? "~28 min" : status === "picking" ? "~20 min" : "~10 min"}
           </Text>
@@ -157,7 +157,7 @@ export default function TrackScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#38A3A5" />
       </SafeAreaView>
     );
   }
@@ -212,14 +212,14 @@ export default function TrackScreen() {
                 <View style={{ alignItems: "center", marginRight: 12 }}>
                   <View style={{
                     width: 36, height: 36, borderRadius: 18,
-                    backgroundColor: done ? "#16a34a" : "#f3f4f6",
+                    backgroundColor: done ? "#38A3A5" : "#f3f4f6",
                     alignItems: "center", justifyContent: "center",
-                    borderWidth: active ? 2 : 0, borderColor: "#16a34a",
+                    borderWidth: active ? 2 : 0, borderColor: "#38A3A5",
                   }}>
                     <Text style={{ fontSize: 16 }}>{step.icon}</Text>
                   </View>
                   {i < STATUS_STEPS.length - 1 && (
-                    <View style={{ width: 2, height: 24, backgroundColor: done ? "#16a34a" : "#e5e7eb", marginVertical: 2 }} />
+                    <View style={{ width: 2, height: 24, backgroundColor: done ? "#38A3A5" : "#e5e7eb", marginVertical: 2 }} />
                   )}
                 </View>
                 <View style={{ paddingTop: 6 }}>
@@ -228,7 +228,7 @@ export default function TrackScreen() {
                     color: done ? "#111827" : "#9ca3af",
                   }}>{step.label}</Text>
                   {active && status !== "delivered" && (
-                    <Text style={{ fontSize: 12, color: "#16a34a", marginTop: 2 }}>In progress...</Text>
+                    <Text style={{ fontSize: 12, color: "#38A3A5", marginTop: 2 }}>In progress...</Text>
                   )}
                 </View>
               </View>
@@ -245,7 +245,7 @@ export default function TrackScreen() {
             <Text style={{ fontSize: 15, fontWeight: "600", color: "#111827", marginBottom: 12 }}>Your Rider</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <View style={{
-                width: 50, height: 50, backgroundColor: "#dcfce7", borderRadius: 25,
+                width: 50, height: 50, backgroundColor: "#E6F2EF", borderRadius: 25,
                 alignItems: "center", justifyContent: "center",
               }}>
                 <Text style={{ fontSize: 24 }}>🏍️</Text>
@@ -255,7 +255,7 @@ export default function TrackScreen() {
                 <Text style={{ fontSize: 13, color: "#6b7280" }}>⭐ 4.9 · KBZ 234R</Text>
               </View>
               <TouchableOpacity style={{
-                width: 40, height: 40, backgroundColor: "#16a34a", borderRadius: 20,
+                width: 40, height: 40, backgroundColor: "#38A3A5", borderRadius: 20,
                 alignItems: "center", justifyContent: "center",
               }}>
                 <Phone size={18} color="white" />
@@ -283,7 +283,7 @@ export default function TrackScreen() {
           <View style={{ height: 1, backgroundColor: "#f3f4f6", marginVertical: 10 }} />
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={{ fontSize: 14, fontWeight: "bold", color: "#111827" }}>Total</Text>
-            <Text style={{ fontSize: 14, fontWeight: "bold", color: "#16a34a" }}>KES {order.total}</Text>
+            <Text style={{ fontSize: 14, fontWeight: "bold", color: "#38A3A5" }}>KES {order.total}</Text>
           </View>
           {order.deliveryAddress && (
             <View style={{ flexDirection: "row", gap: 6, marginTop: 10, alignItems: "center" }}>
@@ -297,7 +297,7 @@ export default function TrackScreen() {
           <TouchableOpacity
             onPress={() => router.push("/(tabs)" as any)}
             style={{
-              backgroundColor: "#16a34a", borderRadius: 14, paddingVertical: 16,
+              backgroundColor: "#38A3A5", borderRadius: 14, paddingVertical: 16,
               alignItems: "center", marginBottom: 16,
             }}
           >

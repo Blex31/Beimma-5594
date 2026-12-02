@@ -6,9 +6,12 @@ import { useSearch } from "wouter";
 import { useState, useEffect } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { ProductGridSkeleton } from "../components/ui/Skeleton";
+import { useCustomerMode } from "../lib/customer-mode";
+import { Link } from "wouter";
 
 export default function ProductsPage() {
   const searchStr = useSearch();
+  const { mode } = useCustomerMode();
   const params = new URLSearchParams(searchStr);
   const [searchInput, setSearchInput] = useState(params.get("search") || "");
   const [selectedCategory, setSelectedCategory] = useState<string>(params.get("categoryId") || "");
@@ -48,9 +51,11 @@ export default function ProductsPage() {
   return (
     <Layout>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">All Products</h1>
-        <p className="text-gray-500 text-sm">{products.length} items available</p>
+        <h1 className="text-2xl font-bold text-gray-900 mb-1">{mode === "mama_mboga" ? "Restock your shop" : "Fresh produce for home"}</h1>
+        <p className="text-gray-500 text-sm">{products.length} items available {mode === "mama_mboga" ? "· Build a larger restock basket, then request bulk pricing" : "· Browse and add the quantities you need"}</p>
       </div>
+
+      {mode === "mama_mboga" && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F5F5DC] p-4"><p className="text-sm text-[#23676A]">Buying for resale? Add your restock quantities, then ask Beimma for a bulk quote.</p><Link to="/business-quote" className="text-sm font-bold text-[#23676A] underline">Request bulk pricing</Link></div>}
 
       {/* Search + Filter bar */}
       <div className="flex gap-3 mb-6">
@@ -71,9 +76,9 @@ export default function ProductsPage() {
           onClick={() => setShowFilters(!showFilters)}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl border font-medium text-sm transition-colors"
           style={{
-            background: showFilters ? "#16a34a" : "white",
+            background: showFilters ? "#38A3A5" : "white",
             color: showFilters ? "white" : "#374151",
-            borderColor: showFilters ? "#16a34a" : "#e5e7eb"
+            borderColor: showFilters ? "#38A3A5" : "#e5e7eb"
           }}
         >
           <SlidersHorizontal size={16} /> Filters
@@ -93,9 +98,9 @@ export default function ProductsPage() {
               onClick={() => setFilter(prev => ({ ...prev, [f.key]: !prev[f.key as keyof typeof filter] }))}
               className="px-4 py-2 rounded-full text-sm font-medium border transition-all"
               style={{
-                background: filter[f.key as keyof typeof filter] ? "#16a34a" : "white",
+                background: filter[f.key as keyof typeof filter] ? "#38A3A5" : "white",
                 color: filter[f.key as keyof typeof filter] ? "white" : "#374151",
-                borderColor: filter[f.key as keyof typeof filter] ? "#16a34a" : "#e5e7eb"
+                borderColor: filter[f.key as keyof typeof filter] ? "#38A3A5" : "#e5e7eb"
               }}
             >
               {f.label}
@@ -110,9 +115,9 @@ export default function ProductsPage() {
           onClick={() => setSelectedCategory("")}
           className="flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium border transition-all"
           style={{
-            background: !selectedCategory ? "#16a34a" : "white",
+            background: !selectedCategory ? "#38A3A5" : "white",
             color: !selectedCategory ? "white" : "#374151",
-            borderColor: !selectedCategory ? "#16a34a" : "#e5e7eb"
+            borderColor: !selectedCategory ? "#38A3A5" : "#e5e7eb"
           }}
         >
           All
@@ -123,9 +128,9 @@ export default function ProductsPage() {
             onClick={() => setSelectedCategory(selectedCategory === String(cat.id) ? "" : String(cat.id))}
             className="flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium border transition-all"
             style={{
-              background: selectedCategory === String(cat.id) ? "#16a34a" : "white",
+              background: selectedCategory === String(cat.id) ? "#38A3A5" : "white",
               color: selectedCategory === String(cat.id) ? "white" : "#374151",
-              borderColor: selectedCategory === String(cat.id) ? "#16a34a" : "#e5e7eb"
+              borderColor: selectedCategory === String(cat.id) ? "#38A3A5" : "#e5e7eb"
             }}
           >
             <span>{catIcons[cat.name] || cat.icon}</span>

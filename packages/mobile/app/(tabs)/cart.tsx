@@ -4,9 +4,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
 import { Minus, Plus, Trash2, ShoppingCart } from "lucide-react-native";
+import { useCustomerMode } from "../../lib/customer-mode";
 
 function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
   const queryClient = useQueryClient();
+  const quantityStep = /kg|litre|liter/i.test(item.product?.unit || "") ? 0.5 : 1;
 
   const updateQty = useMutation({
     mutationFn: async (quantity: number) => {
@@ -46,12 +48,12 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
           per {item.product?.unit}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-          <Text style={{ fontSize: 14, fontWeight: "bold", color: "#16a34a" }}>
+          <Text style={{ fontSize: 14, fontWeight: "bold", color: "#38A3A5" }}>
             KES {(item.product?.price * item.quantity).toFixed(0)}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <TouchableOpacity
-              onPress={() => item.quantity > 1 ? updateQty.mutate(item.quantity - 1) : remove.mutate()}
+              onPress={() => item.quantity > quantityStep ? updateQty.mutate(Number((item.quantity - quantityStep).toFixed(3))) : remove.mutate()}
               style={{
                 width: 28, height: 28, backgroundColor: "#f3f4f6", borderRadius: 14,
                 alignItems: "center", justifyContent: "center",
@@ -64,9 +66,9 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
               {item.quantity}
             </Text>
             <TouchableOpacity
-              onPress={() => updateQty.mutate(item.quantity + 1)}
+              onPress={() => updateQty.mutate(Number((item.quantity + quantityStep).toFixed(3)))}
               style={{
-                width: 28, height: 28, backgroundColor: "#16a34a", borderRadius: 14,
+                width: 28, height: 28, backgroundColor: "#38A3A5", borderRadius: 14,
                 alignItems: "center", justifyContent: "center",
               }}
               disabled={updateQty.isPending}
@@ -93,6 +95,7 @@ function CartItem({ item, sessionId }: { item: any; sessionId: string }) {
 export default function CartScreen() {
   const sessionId = getSessionId();
   const router = useRouter();
+  const { mode } = useCustomerMode();
 
   const { data, isLoading } = useQuery({
     queryKey: ["cart", sessionId],
@@ -110,7 +113,7 @@ export default function CartScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#38A3A5" />
       </SafeAreaView>
     );
   }
@@ -119,25 +122,25 @@ export default function CartScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
         <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 }}>
-          <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>Cart</Text>
+          <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>{mode === "mama_mboga" ? "Shop restock list" : "Cart"}</Text>
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
           <View style={{
-            width: 80, height: 80, backgroundColor: "#dcfce7", borderRadius: 40,
+            width: 80, height: 80, backgroundColor: "#E6F2EF", borderRadius: 40,
             alignItems: "center", justifyContent: "center", marginBottom: 16,
           }}>
-            <ShoppingCart size={36} color="#16a34a" />
+            <ShoppingCart size={36} color="#38A3A5" />
           </View>
           <Text style={{ fontSize: 18, fontWeight: "600", color: "#374151", textAlign: "center" }}>
             Your cart is empty
           </Text>
           <Text style={{ fontSize: 14, color: "#9ca3af", marginTop: 8, textAlign: "center" }}>
-            Add products to get started with your grocery order
+            Add produce to start your order
           </Text>
           <TouchableOpacity
             onPress={() => router.push("/(tabs)/categories" as any)}
             style={{
-              marginTop: 24, backgroundColor: "#16a34a", borderRadius: 12,
+              marginTop: 24, backgroundColor: "#38A3A5", borderRadius: 12,
               paddingHorizontal: 24, paddingVertical: 14,
             }}
           >
@@ -151,7 +154,7 @@ export default function CartScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
-        <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>Cart</Text>
+        <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827" }}>{mode === "mama_mboga" ? "Shop restock list" : "Cart"}</Text>
         <Text style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>
           {items.length} item{items.length !== 1 ? "s" : ""}
         </Text>
@@ -177,7 +180,7 @@ export default function CartScreen() {
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
           <Text style={{ fontSize: 14, color: "#6b7280" }}>Delivery fee</Text>
-          <Text style={{ fontSize: 14, color: deliveryFee === 0 ? "#16a34a" : "#111827", fontWeight: "500" }}>
+          <Text style={{ fontSize: 14, color: deliveryFee === 0 ? "#38A3A5" : "#111827", fontWeight: "500" }}>
             {deliveryFee === 0 ? "FREE" : `KES ${deliveryFee}`}
           </Text>
         </View>
@@ -186,7 +189,7 @@ export default function CartScreen() {
             backgroundColor: "#f0fdf4", borderRadius: 8, padding: 8, marginBottom: 8,
             flexDirection: "row", alignItems: "center",
           }}>
-            <Text style={{ fontSize: 12, color: "#16a34a" }}>
+            <Text style={{ fontSize: 12, color: "#38A3A5" }}>
               Add KES {1000 - subtotal} more for free delivery
             </Text>
           </View>
@@ -196,17 +199,19 @@ export default function CartScreen() {
           borderTopWidth: 1, borderTopColor: "#f3f4f6", paddingTop: 12, marginBottom: 16,
         }}>
           <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Total</Text>
-          <Text style={{ fontSize: 16, fontWeight: "bold", color: "#16a34a" }}>KES {total}</Text>
+          <Text style={{ fontSize: 16, fontWeight: "bold", color: "#38A3A5" }}>KES {total}</Text>
         </View>
+        {mode === "mama_mboga" && <Text style={{ fontSize: 11, color: "#6b7280", lineHeight: 16, marginBottom: 10 }}>Bulk enquiries are priced separately. Listed catalogue prices do not include any approved business rate.</Text>}
+        {mode === "mama_mboga" && <TouchableOpacity onPress={() => router.push("/business-quote" as any)} style={{ backgroundColor: "#E6F2EF", borderWidth: 1, borderColor: "#38A3A5", borderRadius: 12, paddingVertical: 13, alignItems: "center", marginBottom: 10 }}><Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 14 }}>Request bulk pricing</Text></TouchableOpacity>}
         <TouchableOpacity
           onPress={() => router.push("/checkout" as any)}
           style={{
-            backgroundColor: "#16a34a", borderRadius: 14, paddingVertical: 16,
+            backgroundColor: "#38A3A5", borderRadius: 14, paddingVertical: 16,
             alignItems: "center",
           }}
         >
           <Text style={{ color: "white", fontWeight: "bold", fontSize: 16 }}>
-            Proceed to Checkout
+            {mode === "mama_mboga" ? "Continue with catalogue prices" : "Proceed to Checkout"}
           </Text>
         </TouchableOpacity>
       </View>

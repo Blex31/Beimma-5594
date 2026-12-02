@@ -1,24 +1,24 @@
-# Darco Design System
+# Beimma Design System
 
 ## Brand
-**Name:** Darco — Instant Grocery Delivery
-**Tagline:** Fresh. Fast. At your door.
-**Personality:** friendly, efficient, trustworthy, modern.
-**Voice:** clear, supportive, optimistic. Use short, direct microcopy that reinforces speed, freshness, and daily convenience.
+**Name:** Beimma — Agricultural Procurement, Wholesale, Distribution & Retail
+**Tagline:** Quality produce. Reliable supply.
+**Personality:** dependable, quality-led, practical, transparent and distinctly Kenyan.
+**Voice:** clear, confident and helpful. Explain product quality, pack sizes, availability, pricing and fulfilment plainly.
 
 ## Brand Principles
-- Freshness first: show produce, pantry staples, and delivery speed.
-- Simple convenience: fast flows, obvious actions, minimal friction.
-- Trustworthy service: clean layouts, readable text, clear progress and delivery status.
-- Modern warmth: bright green energy balanced with soft neutrals and friendly illustrations.
+- Quality and provenance: show produce grades, available quantities, supplier/source records and inspection status.
+- Operational clarity: make procurement, stock, order and delivery states easy to understand.
+- Trustworthy supply: clear pricing, stock availability, order progress and proof of delivery.
+- Modern agricultural commerce: teal, cream and warm yellow balanced with practical data-rich layouts.
 
 ## Color System
 ### Core palette
-- Primary: `#16a34a` (green-600) — main buttons, selected states, active highlights.
-- Primary Light: `#dcfce7` (green-100) — section backgrounds, info pill backgrounds, success surfaces.
-- Primary Dark: `#14532d` (green-900) — headings, dark button text, strong emphasis.
-- Accent: `#f97316` (orange-500) — promo banners, callout chips, urgency states.
-- Accent Light: `#fff7ed` (orange-50) — highlight surfaces, pill backgrounds.
+- Primary: `#38A3A5` (Beimma teal) — main buttons, selected states, active highlights.
+- Primary Light: `#E6F2EF` (soft teal) — section backgrounds, info pill backgrounds, success surfaces.
+- Primary Dark: `#23676A` (deep teal) — headings, dark button text, strong emphasis.
+- Accent: `#FFDA63` (orange-500) — promo banners, callout chips, urgency states.
+- Accent Light: `#FFF7D7` (orange-50) — highlight surfaces, pill backgrounds.
 
 ### Neutral palette
 - Background: `#f9fafb` (gray-50) — page canvas.
@@ -252,3 +252,36 @@
 - Filter chips and sort dropdown
 - Rider tracking card with ETA and location status
 - Dashboard metric cards for admin/rider
+
+
+## Beimma business surfaces
+
+### Customer storefront
+The landing page should explain that customers can buy for home or business. Product cards show unit, pack size, grade where available, retail price, sale availability and clear stock status. Do not expose internal wholesale purchase costs.
+
+### Wholesale and distribution
+Business buyers need a clear route to request or place bulk orders, with minimum quantities, agreed pricing, delivery schedules and invoice records. Wholesale price access must be tied to an approved business account; never expose a lower price merely because a visitor toggles a UI control.
+
+### Procurement and stock control
+The internal operations UI prioritizes supplier records, purchase orders, goods receiving, quality acceptance/rejection, batch references, inventory quantity and reorder alerts. Supplier management is staff-only; suppliers do not sign into the Beimma customer app.
+
+### Brand palette
+- Primary teal: `#38A3A5`
+- Deep teal: `#23676A`
+- Soft teal: `#E6F2EF`
+- Cream: `#F5F5DC`
+- Warm yellow: `#FFDA63`
+
+
+## Retail and Mama Mboga customer experience
+
+### Retail / household mode
+Use a simple, friendly shopping path. Prioritize clear product names, images, units, published retail prices, availability, a practical basket and predictable checkout. Keep the customer focused on buying for the household rather than business administration.
+
+### Mama Mboga / small-shop mode
+Offer a distinct entry point that explains restocking for resale. Let a buyer build a restock basket, adjust quantities in the product's unit and send a bulk-pricing enquiry. Ask for shop/business name, contact name, phone, market/town, delivery or collection preference and extra instructions.
+
+Do not show internal wholesale purchase costs or imply that a lower price is already approved. The enquiry should receive a reference number and be visible to Beimma procurement staff. It is not an order, does not reserve inventory and does not lock in a price or delivery slot.
+
+### Mode switching
+Web customer preference is stored in browser storage. The Expo app shares the chosen mode across screens in the active app session; persistent account-level preference is part of the customer identity work.

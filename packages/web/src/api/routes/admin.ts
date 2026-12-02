@@ -1,51 +1,125 @@
 import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { eq, desc, count, sum } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
+
+const asText = (value: unknown) => typeof value === "string" ? value.trim() : "";
+const optionalMoney = (value: unknown) => {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : NaN;
+};
 
 export const admin = new Hono()
   .get("/stats", async (c) => {
     const allOrders = await db.select().from(schema.orders);
     const totalOrders = allOrders.length;
-    const totalRevenue = allOrders.reduce((sum, o) => sum + o.total, 0);
-    const pendingOrders = allOrders.filter(o => ["pending", "confirmed", "preparing"].includes(o.status)).length;
-    const deliveredOrders = allOrders.filter(o => o.status === "delivered").length;
-
+    const totalRevenue = allOrders.reduce((sum, order) => sum + order.total, 0);
+    const pendingOrders = allOrders.filter(order => ["pending", "confirmed", "preparing"].includes(order.status)).length;
+    const deliveredOrders = allOrders.filter(order => order.status === "delivered").length;
     const allProducts = await db.select().from(schema.products);
     const allRiders = await db.select().from(schema.riders);
-    const activeRiders = allRiders.filter(r => r.status !== "offline").length;
-
-    return c.json({
-      totalOrders,
-      totalRevenue,
-      pendingOrders,
-      deliveredOrders,
-      totalProducts: allProducts.length,
-      totalRiders: allRiders.length,
-      activeRiders,
-    }, 200);
+    const activeRiders = allRiders.filter(rider => rider.status !== "offline").length;
+    return c.json({ totalOrders, totalRevenue, pendingOrders, deliveredOrders, totalProducts: allProducts.length, totalRiders: allRiders.length, activeRiders }, 200);
   })
   .get("/orders", async (c) => {
     const allOrders = await db.select().from(schema.orders).orderBy(desc(schema.orders.createdAt));
     return c.json({ orders: allOrders }, 200);
   })
+  .get("/business-quote-requests", async (c) => {
+    const requests = await db.select().from(schema.businessQuoteRequests).orderBy(desc(schema.businessQuoteRequests.createdAt));
+    const enriched = await Promise.all(requests.map(async (request) => ({
+      ...request,
+      items: await db.select().from(schema.businessQuoteItems).where(eq(schema.businessQuoteItems.quoteRequestId, request.id)),
+    })));
+    return c.json({ requests: enriched }, 200);
+  })
+  .patch("/business-quote-requests/:id/status", async (c) => {
+    const id = Number(c.req.param("id"));
+    const body = await c.req.json();
+    const status = typeof body?.status === "string" ? body.status : "";
+    if (!Number.isInteger(id) || id < 1 || !["pending", "contacted", "quoted", "closed"].includes(status)) {
+      return c.json({ error: "Invalid request or status." }, 400);
+    }
+    const [existing] = await db.select().from(schema.businessQuoteRequests).where(eq(schema.businessQuoteRequests.id, id));
+    if (!existing) return c.json({ error: "Quote request not found." }, 404);
+    await db.update(schema.businessQuoteRequests).set({ status }).where(eq(schema.businessQuoteRequests.id, id));
+    return c.json({ success: true }, 200);
+  })
   .get("/products", async (c) => {
-    const prods = await db.select().from(schema.products);
-    return c.json({ products: prods }, 200);
+    const products = await db.select().from(schema.products);
+    return c.json({ products }, 200);
   })
   .post("/products", async (c) => {
     const body = await c.req.json();
-    const [product] = await db.insert(schema.products).values(body).returning();
+    const name = asText(body?.name);
+    const price = Number(body?.price);
+    const retailPrice = body?.retailPrice === undefined || body?.retailPrice === null || body?.retailPrice === ""
+      ? price
+      : Number(body.retailPrice);
+    const wholesalePrice = optionalMoney(body?.wholesalePrice);
+    const reorderLevel = Number(body?.reorderLevel ?? 0);
+    if (!name || !Number.isFinite(price) || price < 0 ||
+        !Number.isFinite(retailPrice) || retailPrice < 0 ||
+        Number.isNaN(wholesalePrice) ||
+        !Number.isFinite(reorderLevel) || reorderLevel < 0) {
+      return c.json({ error: "Enter a product name and valid non-negative prices and reorder level." }, 400);
+    }
+    const categoryId = body?.categoryId === null || body?.categoryId === "" || body?.categoryId === undefined
+      ? null
+      : Number(body.categoryId);
+    if (categoryId !== null && (!Number.isInteger(categoryId) || categoryId < 1)) {
+      return c.json({ error: "Choose a valid product category." }, 400);
+    }
+    const [product] = await db.insert(schema.products).values({
+      name,
+      description: asText(body?.description) || null,
+      price,
+      retailPrice,
+      wholesalePrice,
+      reorderLevel,
+      originalPrice: optionalMoney(body?.originalPrice),
+      image: asText(body?.image),
+      categoryId,
+      unit: asText(body?.unit) || "kg",
+      // Newly listed products start at zero; only a verified goods receipt adds sellable stock.
+      stock: 0,
+      isFeatured: body?.isFeatured === true,
+      isFlashSale: body?.isFlashSale === true,
+      isBestSeller: body?.isBestSeller === true,
+    }).returning();
     return c.json({ product }, 201);
   })
   .patch("/products/:id", async (c) => {
-    const id = parseInt(c.req.param("id"));
+    const id = Number(c.req.param("id"));
     const body = await c.req.json();
-    await db.update(schema.products).set(body).where(eq(schema.products.id, id));
+    if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid product id." }, 400);
+    const [existing] = await db.select().from(schema.products).where(eq(schema.products.id, id));
+    if (!existing) return c.json({ error: "Product not found." }, 404);
+    const allowed: Partial<typeof schema.products.$inferInsert> = {};
+    if (body?.name !== undefined) allowed.name = asText(body.name);
+    if (body?.description !== undefined) allowed.description = asText(body.description) || null;
+    for (const key of ["price", "retailPrice", "wholesalePrice", "reorderLevel", "originalPrice"] as const) {
+      if (body?.[key] !== undefined) {
+        const value = optionalMoney(body[key]);
+        if (Number.isNaN(value)) return c.json({ error: "Product prices and reorder level must be non-negative." }, 400);
+        if (key === "price" && value === null) return c.json({ error: "Retail price is required." }, 400);
+        allowed[key] = value as never;
+      }
+    }
+    if (body?.unit !== undefined) allowed.unit = asText(body.unit) || "kg";
+    if (body?.image !== undefined) allowed.image = asText(body.image);
+    if (body?.categoryId !== undefined) allowed.categoryId = body.categoryId === null ? null : Number(body.categoryId);
+    if (body?.isFeatured !== undefined) allowed.isFeatured = body.isFeatured === true;
+    if (body?.isFlashSale !== undefined) allowed.isFlashSale = body.isFlashSale === true;
+    if (body?.isBestSeller !== undefined) allowed.isBestSeller = body.isBestSeller === true;
+    // Stock is deliberately excluded: inventory changes only through receiving, sale, return or adjustment workflows.
+    await db.update(schema.products).set(allowed).where(eq(schema.products.id, id));
     return c.json({ success: true }, 200);
   })
   .delete("/products/:id", async (c) => {
-    const id = parseInt(c.req.param("id"));
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid product id." }, 400);
     await db.delete(schema.products).where(eq(schema.products.id, id));
     return c.json({ success: true }, 200);
   });

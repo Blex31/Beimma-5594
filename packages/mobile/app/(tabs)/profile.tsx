@@ -4,9 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
 import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star } from "lucide-react-native";
+import { useCustomerMode } from "../../lib/customer-mode";
 
-const PROMO_COLORS = ["#dcfce7", "#dbeafe", "#fef3c7", "#fce7f3", "#ede9fe"];
-const PROMO_TEXT_COLORS = ["#16a34a", "#2563eb", "#d97706", "#be185d", "#7c3aed"];
+const PROMO_COLORS = ["#E6F2EF", "#dbeafe", "#fef3c7", "#fce7f3", "#ede9fe"];
+const PROMO_TEXT_COLORS = ["#38A3A5", "#2563eb", "#d97706", "#be185d", "#7c3aed"];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -44,6 +45,7 @@ function NavItem({ icon, label, onPress, last = false }: { icon: React.ReactNode
 export default function ProfileScreen() {
   const sessionId = getSessionId();
   const router = useRouter();
+  const { mode, setMode } = useCustomerMode();
 
   const { data: ordersData } = useQuery({
     queryKey: ["orders", sessionId],
@@ -70,6 +72,21 @@ export default function ProfileScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
         <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827", marginBottom: 20 }}>Profile</Text>
+        <Section title="Shopping preference">
+          <View style={{ padding: 14 }}>
+            <Text style={{ fontSize: 12, color: "#6b7280", marginBottom: 10 }}>Choose how you want to shop with Beimma.</Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <TouchableOpacity onPress={() => setMode("retail")} style={{ flex: 1, borderWidth: 1, borderColor: mode === "retail" ? "#38A3A5" : "#e5e7eb", backgroundColor: mode === "retail" ? "#E6F2EF" : "white", borderRadius: 10, padding: 11 }}>
+                <Text style={{ fontSize: 12, fontWeight: "bold", color: "#23676A" }}>Home retail</Text>
+                <Text style={{ fontSize: 10, color: "#6b7280", marginTop: 3 }}>For my household</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setMode("mama_mboga")} style={{ flex: 1, borderWidth: 1, borderColor: mode === "mama_mboga" ? "#38A3A5" : "#e5e7eb", backgroundColor: mode === "mama_mboga" ? "#E6F2EF" : "white", borderRadius: 10, padding: 11 }}>
+                <Text style={{ fontSize: 12, fontWeight: "bold", color: "#23676A" }}>Mama Mboga</Text>
+                <Text style={{ fontSize: 10, color: "#6b7280", marginTop: 3 }}>For my business</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Section>
 
         {/* Stats */}
         <View style={{
@@ -128,17 +145,17 @@ export default function ProfileScreen() {
         {/* Quick links */}
         <Section title="My Account">
           <NavItem
-            icon={<Package size={18} color="#16a34a" />}
+            icon={<Package size={18} color="#38A3A5" />}
             label="My Orders"
             onPress={() => router.push("/(tabs)/orders" as any)}
           />
           <NavItem
-            icon={<MapPin size={18} color="#16a34a" />}
+            icon={<MapPin size={18} color="#38A3A5" />}
             label="Saved Addresses"
             onPress={() => Alert.alert("Addresses", "Manage your delivery addresses")}
           />
           <NavItem
-            icon={<Star size={18} color="#16a34a" />}
+            icon={<Star size={18} color="#38A3A5" />}
             label="Flash Deals"
             onPress={() => router.push("/(tabs)" as any)}
             last
@@ -153,20 +170,20 @@ export default function ProfileScreen() {
           />
           <NavItem
             icon={<Mail size={18} color="#6b7280" />}
-            label="Email: hello@darco.co.ke"
-            onPress={() => Alert.alert("Email", "hello@darco.co.ke")}
+            label="Contact Beimma support"
+            onPress={() => Alert.alert("Support", "Beimma support contact details are being configured.")}
           />
           <NavItem
             icon={<Info size={18} color="#6b7280" />}
-            label="About Darco"
-            onPress={() => Alert.alert("About", "Darco — Groceries in 30 minutes.\nFresh. Fast. Reliable.")}
+            label="About Beimma"
+            onPress={() => Alert.alert("About", "Beimma — Quality produce. Reliable supply.\nWholesale, distribution and retail.")}
             last
           />
         </Section>
 
         {/* App version */}
         <View style={{ alignItems: "center", paddingVertical: 8 }}>
-          <Text style={{ fontSize: 12, color: "#d1d5db" }}>Darco v1.0.0 · Made in Kenya 🇰🇪</Text>
+          <Text style={{ fontSize: 12, color: "#d1d5db" }}>Beimma v1.0.0 · Made in Kenya 🇰🇪</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -72,7 +72,7 @@ function ProductCard({ product }: { product: any }) {
         <Text style={{ fontSize: 10, color: "#9ca3af", marginTop: 2 }}>per {product.unit}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
           <View>
-            <Text style={{ fontSize: 13, fontWeight: "bold", color: "#16a34a" }}>KES {product.price}</Text>
+            <Text style={{ fontSize: 13, fontWeight: "bold", color: "#38A3A5" }}>KES {product.price}</Text>
             {product.originalPrice && (
               <Text style={{ fontSize: 10, color: "#9ca3af", textDecorationLine: "line-through" }}>
                 KES {product.originalPrice}
@@ -83,7 +83,7 @@ function ProductCard({ product }: { product: any }) {
             <TouchableOpacity
               onPress={(e) => { e.stopPropagation?.(); addToCart.mutate(); }}
               style={{
-                width: 28, height: 28, backgroundColor: "#16a34a", borderRadius: 14,
+                width: 28, height: 28, backgroundColor: "#38A3A5", borderRadius: 14,
                 alignItems: "center", justifyContent: "center",
               }}
               disabled={addToCart.isPending}
@@ -169,8 +169,8 @@ export default function CategoriesScreen() {
             style={{
               flexDirection: "row", alignItems: "center", gap: 4,
               paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-              backgroundColor: selectedCat === cat ? "#16a34a" : "white",
-              borderWidth: 1, borderColor: selectedCat === cat ? "#16a34a" : "#e5e7eb",
+              backgroundColor: selectedCat === cat ? "#38A3A5" : "white",
+              borderWidth: 1, borderColor: selectedCat === cat ? "#38A3A5" : "#e5e7eb",
             }}
           >
             <Text style={{ fontSize: 14 }}>{CAT_ICONS[cat]}</Text>
@@ -204,7 +204,7 @@ export default function CategoriesScreen() {
         ListEmptyComponent={
           isLoading ? (
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80 }}>
-              <ActivityIndicator size="large" color="#16a34a" />
+              <ActivityIndicator size="large" color="#38A3A5" />
             </View>
           ) : (
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingTop: 80 }}>
@@ -219,7 +219,7 @@ export default function CategoriesScreen() {
           )
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#16a34a"]} tintColor="#16a34a" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#38A3A5"]} tintColor="#38A3A5" />
         }
       />
     </SafeAreaView>
