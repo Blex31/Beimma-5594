@@ -75,3 +75,15 @@ Before public deployment:
 - Validate Android and iOS builds on devices and complete store compliance checks.
 
 Production database settings and the default `main` branch must remain untouched during feature development.
+
+
+## Customer accounts and registration
+
+The customer sign-up journey asks each new customer to choose one account type:
+
+- **Retail customer:** for household shopping. This account receives the regular retail shopping experience.
+- **Mama Mboga / Business:** for market stalls, grocery shops, restaurants, produce retailers and other small businesses. Sign-up captures the business name, business type and market/town.
+
+Customer accounts are stored in the application database. Passwords are hashed with PBKDF2 and session tokens are stored as SHA-256 digests. Business accounts are created with `pending_review` status; this does not grant an approved wholesale price list. The customer's selected account type controls the customer shopping journey, and business quotation requests require a signed-in Mama Mboga account.
+
+The current web sign-in session is stored in browser local storage. The Expo app holds the session in memory for the current app run; native secure persistence must be completed before release. Email verification, password reset, rate limiting, staff review/approval controls and full customer order-history ownership are still release work. Do not expose customer or staff data through public admin/procurement endpoints.
