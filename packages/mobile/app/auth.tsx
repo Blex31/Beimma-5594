@@ -2,7 +2,7 @@ import { useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Leaf, ShoppingBasket, Store } from "lucide-react-native";
+import { Leaf, Store } from "lucide-react-native";
 import { api } from "../lib/api";
 import { saveCustomerSession } from "../lib/customer-auth";
 import { setCustomerAccountType, type CustomerMode } from "../lib/customer-mode";
