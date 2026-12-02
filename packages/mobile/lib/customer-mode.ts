@@ -7,7 +7,7 @@ const listeners = new Set<(mode: CustomerMode) => void>();
 
 export function setCustomerAccountType(mode: CustomerMode | null) {
   registeredAccountType = mode;
-  if (mode) currentMode = mode;
+  currentMode = mode || "retail";
   listeners.forEach((listener) => listener(currentMode));
 }
 
