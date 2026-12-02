@@ -3,6 +3,8 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
+import { API_BASE_URL } from "../lib/api";
+import { getCustomerProfile, getCustomerToken } from "../lib/customer-auth";
 import { useRouter } from "expo-router";
 import { Store, Truck, PackageCheck } from "lucide-react-native";
 
