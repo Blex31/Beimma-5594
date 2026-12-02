@@ -1,12 +1,12 @@
 import { Platform } from "react-native";
-import type { CustomerAccountType } from "./customer-mode";
+import type { CustomerMode } from "./customer-mode";
 
 export interface MobileCustomerProfile {
   id: string;
   fullName: string;
   email: string;
   phone: string;
-  accountType: CustomerAccountType;
+  accountType: CustomerMode;
   businessName?: string | null;
   businessType?: string | null;
   businessLocation?: string | null;
