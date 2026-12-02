@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ArrowLeft, Store, Truck, PackageCheck, ClipboardList } from "lucide-react";
 import { api, getSessionId } from "../lib/api";
+import { getCustomerToken, getStoredCustomer } from "../lib/customer-auth";
 import { Layout } from "../components/Layout";
 
 const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#38A3A5]";
@@ -10,7 +11,8 @@ const money = (value:number) => "KES " + Number(value || 0).toLocaleString("en-K
 
 export default function BusinessQuotePage() {
   const sessionId = getSessionId();
-  const [form,setForm] = useState({businessName:"",contactName:"",phone:"",location:"",fulfilment:"delivery",notes:""});
+  const customer = getStoredCustomer();
+  const [form,setForm] = useState({businessName:customer?.businessName || "",contactName:customer?.fullName || "",phone:customer?.phone || "",location:customer?.businessLocation || "",fulfilment:"delivery",notes:""});
   const [submitted,setSubmitted] = useState<any>(null);
   const cart = useQuery({
     queryKey:["cart",sessionId],
@@ -20,8 +22,12 @@ export default function BusinessQuotePage() {
   const request = useMutation({
     mutationFn:async()=>{
       const items = (cart.data?.items ?? []).map((item:any)=>({productId:item.productId ?? item.product?.id,quantity:Number(item.quantity)}));
-      const response = await api.business["quote-requests"].$post({
-        json:{...form,items} as any,
+      const token = getCustomerToken();
+      if (!token) throw new Error("Sign in with your Mama Mboga or business account before requesting bulk pricing.");
+      const response = await fetch("/api/business/quote-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ...form, items }),
       });
       if(!response.ok){
         const payload = await response.json();
@@ -44,6 +50,15 @@ export default function BusinessQuotePage() {
       <div className="my-6 rounded-2xl bg-[#F5F5DC] p-4"><p className="text-xs text-slate-500">Your reference</p><p className="mt-1 font-mono text-lg font-bold text-[#23676A]">{submitted.request.reference}</p><p className="mt-1 text-xs text-slate-500">{submitted.request.itemCount} product lines · awaiting Beimma follow-up</p></div>
       <p className="text-xs leading-relaxed text-slate-500">This is a quotation request, not a confirmed order. Stock is not reserved and no price or delivery slot is locked in yet.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3"><Link to="/products" className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700">Continue shopping</Link><Link to="/orders" className="rounded-xl bg-[#23676A] px-5 py-3 text-sm font-semibold text-white">View orders</Link></div>
+    </div>
+  </Layout>;
+
+  if (!customer || customer.accountType !== "mama_mboga") return <Layout>
+    <div className="mx-auto max-w-xl rounded-2xl border border-[#B5DDDA] bg-white p-7 text-center">
+      <div className="text-4xl">🥬</div>
+      <h1 className="mt-3 text-2xl font-bold text-slate-900">Business account required</h1>
+      <p className="mt-2 text-sm leading-6 text-slate-600">Bulk quotation requests are only available to signed-in Mama Mboga and business customers. Create a business account or sign in to continue.</p>
+      <div className="mt-5 flex justify-center gap-3"><Link to="/signup" className="rounded-xl bg-[#23676A] px-5 py-3 text-sm font-bold text-white">Create business account</Link><Link to="/login" className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700">Sign in</Link></div>
     </div>
   </Layout>;
 
