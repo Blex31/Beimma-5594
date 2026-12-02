@@ -165,9 +165,20 @@ const TABLE_STATEMENTS = [
     description TEXT,
     created_at INTEGER
   )`,
+  `CREATE TABLE IF NOT EXISTS customer_accounts (
+    id TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL, password_hash TEXT NOT NULL,
+    account_type TEXT NOT NULL DEFAULT 'retail',
+    business_name TEXT, business_type TEXT, business_location TEXT,
+    approval_status TEXT NOT NULL DEFAULT 'not_required', created_at INTEGER, updated_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS customer_sessions (
+    id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customer_accounts(id),
+    token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER
+  )`,
   `CREATE TABLE IF NOT EXISTS business_quote_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT, reference TEXT NOT NULL UNIQUE,
-    business_name TEXT NOT NULL, contact_name TEXT NOT NULL, phone TEXT NOT NULL,
+    customer_id TEXT REFERENCES customer_accounts(id), business_name TEXT NOT NULL, contact_name TEXT NOT NULL, phone TEXT NOT NULL,
     location TEXT NOT NULL, fulfilment TEXT NOT NULL DEFAULT 'delivery', notes TEXT,
     status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER
   )`,
@@ -198,6 +209,13 @@ export async function ensureTables() {
   ];
   for (const [name, definition] of additions) {
     if (!existing.has(name)) await client.execute("ALTER TABLE products ADD COLUMN " + name + " " + definition);
+  }
+
+  // Attach new business enquiries to an authenticated customer where available.
+  const quoteInfo = await client.execute("PRAGMA table_info(business_quote_requests)");
+  const quoteColumns = new Set(quoteInfo.rows.map((row) => String(row.name)));
+  if (!quoteColumns.has("customer_id")) {
+    await client.execute("ALTER TABLE business_quote_requests ADD COLUMN customer_id TEXT REFERENCES customer_accounts(id)");
   }
 }
 
