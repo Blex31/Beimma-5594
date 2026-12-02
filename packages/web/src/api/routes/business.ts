@@ -2,17 +2,25 @@ import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq } from "drizzle-orm";
+import { getAuthenticatedCustomer } from "../auth";
 
 const clean = (value: unknown, max = 160) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
 export const business = new Hono()
   .post("/quote-requests", async (c) => {
+    const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
+    if (!customer) return c.json({ error: "Sign in with your Mama Mboga or business account to request bulk pricing." }, 401);
+    if (customer.accountType !== "mama_mboga") {
+      return c.json({ error: "Bulk quotation requests are available to Mama Mboga and approved business-type accounts." }, 403);
+    }
+
     const body = await c.req.json();
-    const businessName = clean(body?.businessName, 120);
-    const contactName = clean(body?.contactName, 100);
-    const phone = clean(body?.phone, 30);
-    const location = clean(body?.location, 160);
+    // Registered business details are authoritative; the request cannot spoof another business identity.
+    const businessName = clean(customer.businessName || body?.businessName, 120);
+    const contactName = clean(customer.fullName || body?.contactName, 100);
+    const phone = clean(customer.phone || body?.phone, 30);
+    const location = clean(customer.businessLocation || body?.location, 160);
     const fulfilment = body?.fulfilment === "pickup" ? "pickup" : "delivery";
     const notes = clean(body?.notes, 1000);
     const lines = Array.isArray(body?.items) ? body.items : [];
@@ -41,7 +49,7 @@ export const business = new Hono()
     const reference = "BEM-BQ-" + now.getTime().toString(36).toUpperCase();
     const request = await db.transaction(async (tx) => {
       const [created] = await tx.insert(schema.businessQuoteRequests).values({
-        reference, businessName, contactName, phone, location, fulfilment,
+        reference, customerId: customer.id, businessName, contactName, phone, location, fulfilment,
         notes: notes || null, status: "pending", createdAt: now,
       }).returning();
       await tx.insert(schema.businessQuoteItems).values(prepared.map((line) => ({

@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
 import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star } from "lucide-react-native";
-import { useCustomerMode } from "../../lib/customer-mode";
+import { setCustomerAccountType } from "../../lib/customer-mode";
+import { clearCustomerSession, getCustomerProfile } from "../../lib/customer-auth";
 
 const PROMO_COLORS = ["#E6F2EF", "#dbeafe", "#fef3c7", "#fce7f3", "#ede9fe"];
 const PROMO_TEXT_COLORS = ["#38A3A5", "#2563eb", "#d97706", "#be185d", "#7c3aed"];
@@ -45,7 +46,7 @@ function NavItem({ icon, label, onPress, last = false }: { icon: React.ReactNode
 export default function ProfileScreen() {
   const sessionId = getSessionId();
   const router = useRouter();
-  const { mode, setMode } = useCustomerMode();
+  const customer = getCustomerProfile();
 
   const { data: ordersData } = useQuery({
     queryKey: ["orders", sessionId],
@@ -72,19 +73,32 @@ export default function ProfileScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
         <Text style={{ fontSize: 22, fontWeight: "bold", color: "#111827", marginBottom: 20 }}>Profile</Text>
-        <Section title="Shopping preference">
+        <Section title="Account type">
           <View style={{ padding: 14 }}>
-            <Text style={{ fontSize: 12, color: "#6b7280", marginBottom: 10 }}>Choose how you want to shop with Beimma.</Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TouchableOpacity onPress={() => setMode("retail")} style={{ flex: 1, borderWidth: 1, borderColor: mode === "retail" ? "#38A3A5" : "#e5e7eb", backgroundColor: mode === "retail" ? "#E6F2EF" : "white", borderRadius: 10, padding: 11 }}>
-                <Text style={{ fontSize: 12, fontWeight: "bold", color: "#23676A" }}>Home retail</Text>
-                <Text style={{ fontSize: 10, color: "#6b7280", marginTop: 3 }}>For my household</Text>
+            {customer ? <>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: "#E6F2EF", alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontSize: 24 }}>{customer.accountType === "mama_mboga" ? "🥬" : "🏡"}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, fontWeight: "bold", color: "#111827" }}>{customer.accountType === "mama_mboga" ? "Mama Mboga / Business" : "Retail customer"}</Text>
+                  <Text style={{ marginTop: 3, fontSize: 11, color: "#6b7280" }}>{customer.fullName} · {customer.email}</Text>
+                  {customer.businessName ? <Text style={{ marginTop: 2, fontSize: 11, color: "#6b7280" }}>{customer.businessName} · {customer.businessLocation}</Text> : null}
+                </View>
+              </View>
+              {customer.accountType === "mama_mboga" && <View style={{ marginTop: 13, borderRadius: 11, backgroundColor: customer.approvalStatus === "approved" ? "#E6F2EF" : "#FFF7E6", padding: 12 }}>
+                <Text style={{ fontSize: 12, fontWeight: "bold", color: customer.approvalStatus === "approved" ? "#23676A" : "#92400e" }}>{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : "Business account pending review"}</Text>
+                <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#6b7280" }}>Beimma reviews business details before approved business pricing is enabled.</Text>
+              </View>}
+              <TouchableOpacity onPress={() => Alert.alert("Sign out", "Are you sure you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => { clearCustomerSession(); setCustomerAccountType(null); router.replace("/auth" as any); } }])} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: "#334155" }}>Sign out</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => setMode("mama_mboga")} style={{ flex: 1, borderWidth: 1, borderColor: mode === "mama_mboga" ? "#38A3A5" : "#e5e7eb", backgroundColor: mode === "mama_mboga" ? "#E6F2EF" : "white", borderRadius: 10, padding: 11 }}>
-                <Text style={{ fontSize: 12, fontWeight: "bold", color: "#23676A" }}>Mama Mboga</Text>
-                <Text style={{ fontSize: 10, color: "#6b7280", marginTop: 3 }}>For my business</Text>
+            </> : <>
+              <Text style={{ fontSize: 12, color: "#6b7280", lineHeight: 18 }}>You are browsing as a guest. Create an account to save whether you shop for your home or restock a business.</Text>
+              <TouchableOpacity onPress={() => router.push("/auth" as any)} style={{ marginTop: 12, minHeight: 44, borderRadius: 11, backgroundColor: "#23676A", alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontSize: 13, fontWeight: "bold", color: "white" }}>Sign up / Sign in</Text>
               </TouchableOpacity>
-            </View>
+            </>}
           </View>
         </Section>
 

@@ -10,7 +10,7 @@ import { useCustomerMode } from "../lib/customer-mode";
 
 export default function HomePage() {
   const [, navigate] = useLocation();
-  const { mode, setMode } = useCustomerMode();
+  const { mode } = useCustomerMode();
 
   const { data: catData, isLoading: catsLoading } = useQuery({
     queryKey: ["categories"],
@@ -86,28 +86,24 @@ export default function HomePage() {
 
 
       <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="mb-3">
-          <h2 className="font-bold text-slate-900">How are you shopping with Beimma?</h2>
-          <p className="mt-1 text-sm text-slate-500">Choose the experience that fits your needs. You can switch at any time.</p>
+        <div className="mb-4">
+          <h2 className="font-bold text-slate-900">Choose your Beimma account</h2>
+          <p className="mt-1 text-sm text-slate-500">Your sign-up choice sets your customer profile and the shopping journey you see when you return.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <button type="button" onClick={() => setMode("retail")} aria-pressed={mode === "retail"} className={mode === "retail" ? "rounded-xl border border-[#38A3A5] bg-[#E6F2EF] p-4 text-left" : "rounded-xl border border-slate-200 p-4 text-left hover:border-[#B5DDDA]"}>
+          <Link to="/signup" className="rounded-xl border border-[#B5DDDA] bg-[#F5F5DC] p-4 transition hover:border-[#38A3A5]">
             <span className="text-2xl">🏡</span>
-            <span className="mt-2 block font-bold text-slate-900">Shopping for home</span>
-            <span className="mt-1 block text-sm text-slate-600">Everyday retail quantities, simple basket and checkout.</span>
-            <span className="mt-3 block text-xs font-bold text-[#23676A]">{mode === "retail" ? "SELECTED" : "Choose retail"}</span>
-          </button>
-          <button type="button" onClick={() => setMode("mama_mboga")} aria-pressed={mode === "mama_mboga"} className={mode === "mama_mboga" ? "rounded-xl border border-[#38A3A5] bg-[#E6F2EF] p-4 text-left" : "rounded-xl border border-slate-200 p-4 text-left hover:border-[#B5DDDA]"}>
+            <span className="mt-2 block font-bold text-slate-900">Retail customer</span>
+            <span className="mt-1 block text-sm text-slate-600">For home and family shopping with retail prices and everyday quantities.</span>
+            <span className="mt-3 inline-block text-xs font-bold text-[#23676A]">CREATE RETAIL ACCOUNT →</span>
+          </Link>
+          <Link to="/signup" className="rounded-xl border border-[#B5DDDA] bg-[#E6F2EF] p-4 transition hover:border-[#38A3A5]">
             <span className="text-2xl">🥬</span>
-            <span className="mt-2 block font-bold text-slate-900">Mama Mboga / my shop</span>
-            <span className="mt-1 block text-sm text-slate-600">Build a restock list and request pricing for larger quantities.</span>
-            <span className="mt-3 block text-xs font-bold text-[#23676A]">{mode === "mama_mboga" ? "SELECTED" : "Choose business supply"}</span>
-          </button>
+            <span className="mt-2 block font-bold text-slate-900">Mama Mboga / Business</span>
+            <span className="mt-1 block text-sm text-slate-600">For shops, stalls and food businesses. Add your business details for review.</span>
+            <span className="mt-3 inline-block text-xs font-bold text-[#23676A]">CREATE BUSINESS ACCOUNT →</span>
+          </Link>
         </div>
-        {mode === "mama_mboga" && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F5F5DC] p-3">
-          <p className="text-sm text-[#23676A]">Bulk prices are confirmed by Beimma after we review your restock request.</p>
-          <Link to="/business-quote" className="text-sm font-bold text-[#23676A] underline">Request bulk pricing</Link>
-        </div>}
       </section>
 
       {/* Stats Bar */}

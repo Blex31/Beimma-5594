@@ -61,3 +61,23 @@ There is no farmer-facing platform or supplier self-service portal. Supplier rec
 - Do not deploy admin/procurement routes or the business-enquiry inbox to a public environment before adding authentication and authorization; quote requests contain customer contact details.
 - Do not claim the mobile app is store-ready until EAS builds and device checks pass.
 - Replace the current preview API URL in the Expo config before any public release.\n- A Mama Mboga quote enquiry is not an accepted order: stock is not reserved, wholesale rates are not exposed, and prices/fulfilment remain subject to staff confirmation.
+
+
+## Customer account registration milestone
+
+- [x] Add distinct Retail and Mama Mboga / Business account types.
+- [x] Capture customer name, email, phone and password at registration.
+- [x] Capture shop name, business type and market/town for Mama Mboga sign-up.
+- [x] Store account type and business review status in the database.
+- [x] Add password hashing, token-based sign-in, current-user and sign-out endpoints.
+- [x] Connect web sign-up, sign-in, account profile and account-type-aware home navigation.
+- [x] Connect mobile sign-up/sign-in and show the account type in the customer profile.
+- [x] Require a signed-in Mama Mboga account before submitting a business quote request.
+- [ ] Add secure native session persistence for Android/iOS.
+- [ ] Add email/phone verification, password reset and authentication rate limiting.
+- [ ] Add staff-authenticated business account review and approval controls.
+- [ ] Associate checkout orders and saved addresses with authenticated customer IDs.
+- [ ] Add tests for registration, login, role enforcement and expired sessions.
+- [ ] Verify Android/iOS builds and test registration on real devices.
+
+Customer account sign-up is not a public-release-ready auth system until the remaining security, staff approval, device persistence and end-to-end checks above are complete.

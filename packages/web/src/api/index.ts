@@ -12,6 +12,7 @@ import { procurement } from './routes/procurement';
 import { wishlist } from './routes/wishlist';
 import { reviews } from './routes/reviews';
 import { business } from './routes/business';
+import { auth } from './auth';
 import { seed, runSeed } from './routes/seed';
 import { db, ensureTables } from './database';
 import * as schema from './database/schema';
@@ -30,7 +31,7 @@ async function initializeDatabase() {
 
 const app = new Hono()
   .basePath('api')
-  .use(cors({ origin: (origin) => origin ?? "*", credentials: true, exposeHeaders: ["set-auth-token"] }))
+  .use(cors({ origin: (origin) => origin ?? "*", credentials: true, allowHeaders: ["Content-Type", "Authorization"], exposeHeaders: ["set-auth-token"] }))
   .use('*', async (c, next) => {
     if (!initPromise) {
       initPromise = initializeDatabase().catch((err) => {
@@ -56,6 +57,7 @@ const app = new Hono()
   .route('/wishlist', wishlist)
   .route('/reviews', reviews)
   .route('/business', business)
+  .route('/auth', auth)
   .route('/seed', seed);
 
 export type AppType = typeof app;
