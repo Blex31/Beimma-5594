@@ -57,6 +57,19 @@ export default function TrackPage() {
     enabled: !!order && String(order.paymentMethod || "").startsWith("mpesa"),
     refetchInterval: query => ["paid", "failed", "review_required"].includes(String((query.state.data as any)?.paymentStatus)) ? false : 10000,
   });
+  const checkMpesa = useMutation({
+    mutationFn: async () => {
+      const response = await api.payments.mpesa.query.$post({ json: { orderId: order.id } as any });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not check with Safaricom.");
+      return payload;
+    },
+    onSuccess: async (payload: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["mpesa-status", id] });
+      await queryClient.invalidateQueries({ queryKey: ["order", id] });
+      window.alert(payload.status === "paid" ? "Safaricom confirmed the M-Pesa payment." : payload.status === "failed" ? "Safaricom reports that the payment did not complete. You can retry M-Pesa." : "Safaricom is still processing this payment. Check again shortly.");
+    },
+  });
   const retryMpesa = useMutation({
     mutationFn: async () => {
       const response = await api.payments.mpesa["stk-push"].$post({ json: { orderId: order.id, phoneNumber: customer?.phone || "" } as any });
@@ -119,6 +132,10 @@ export default function TrackPage() {
           {order.paymentMethod === "cash_on_delivery" ? <p className="text-sm text-slate-600">Cash on delivery / collection. Payment has not been recorded yet.</p> : <>
             <p className="text-sm font-semibold text-slate-800">{String(paymentStatusQ.data?.paymentStatus || order.paymentStatus).replaceAll("_"," ")}</p>
             {paymentStatusQ.data?.transaction?.status === "pending" && <p className="mt-1 text-xs text-slate-500">M-Pesa prompt sent to {paymentStatusQ.data.transaction.phoneNumber || "your phone"}. Enter your M-Pesa PIN to complete payment.</p>}
+            {paymentStatusQ.data?.paymentStatus === "pending" && <div className="mt-3">
+              <button type="button" disabled={checkMpesa.isPending} onClick={()=>checkMpesa.mutate()} className="rounded-xl border border-[#23676A] px-4 py-2.5 text-sm font-semibold text-[#23676A] disabled:opacity-50">{checkMpesa.isPending ? "Checking with Safaricom…" : "Check M-Pesa status"}</button>
+              {checkMpesa.isError && <p role="alert" className="mt-2 text-xs text-red-600">{(checkMpesa.error as Error).message}</p>}
+            </div>}
             {paymentStatusQ.data?.transaction?.receiptNumber && <p className="mt-2 text-sm font-semibold text-emerald-700">M-Pesa receipt: {paymentStatusQ.data.transaction.receiptNumber}</p>}
             {paymentStatusQ.data?.paymentStatus === "review_required" && <p className="mt-2 text-xs text-amber-700">Safaricom reported a payment that needs manual verification. Please contact Beimma support and quote order #{order.id}.</p>}
             {paymentStatusQ.data?.paymentStatus === "failed" && <div className="mt-3">

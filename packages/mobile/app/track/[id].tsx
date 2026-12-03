@@ -62,6 +62,24 @@ export default function TrackScreen() {
     enabled: !!order && String(order.paymentMethod || "").startsWith("mpesa"),
     refetchInterval: current => ["paid", "failed", "review_required"].includes(String((current.state.data as any)?.paymentStatus)) ? false : 10000,
   });
+  const checkMpesa = useMutation({
+    mutationFn: async () => {
+      const response = await api.payments.mpesa.query.$post({ json: { orderId: Number(id) } as any });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not check with Safaricom.");
+      return payload;
+    },
+    onSuccess: async (payload: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["mpesa-status", id] });
+      await queryClient.invalidateQueries({ queryKey: ["order", id] });
+      Alert.alert("M-Pesa status", payload.status === "paid"
+        ? "Safaricom confirmed your payment."
+        : payload.status === "failed"
+          ? "Safaricom reports that the payment did not complete. You can retry M-Pesa."
+          : "Safaricom is still processing this payment. Check again shortly.");
+    },
+    onError: error => Alert.alert("M-Pesa status", (error as Error).message),
+  });
   const retryMpesa = useMutation({
     mutationFn: async () => {
       const response = await api.payments.mpesa["stk-push"].$post({
@@ -119,6 +137,11 @@ export default function TrackScreen() {
         {order.paymentMethod === "cash_on_delivery" ? <Text style={{ color: "#64748b", fontSize: 12 }}>Cash on delivery / collection. Payment has not been recorded yet.</Text> : <>
           <Text style={{ color: "#111827", fontWeight: "600", fontSize: 13 }}>{String(paymentStatusQuery.data?.paymentStatus || order.paymentStatus).replaceAll("_", " ")}</Text>
           {paymentStatusQuery.data?.transaction?.status === "pending" && <Text style={{ marginTop: 4, color: "#64748b", fontSize: 11 }}>M-Pesa prompt sent to {paymentStatusQuery.data.transaction.phoneNumber || "your phone"}. Enter your M-Pesa PIN to complete payment.</Text>}
+          {paymentStatusQuery.data?.paymentStatus === "pending" && <View style={{ marginTop: 10 }}>
+            <TouchableOpacity disabled={checkMpesa.isPending} onPress={() => checkMpesa.mutate()} style={{ borderRadius: 10, borderWidth: 1, borderColor: "#23676A", paddingVertical: 10, alignItems: "center", opacity: checkMpesa.isPending ? 0.5 : 1 }}>
+              <Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 12 }}>{checkMpesa.isPending ? "Checking with Safaricom…" : "Check M-Pesa status"}</Text>
+            </TouchableOpacity>
+          </View>}
           {paymentStatusQuery.data?.transaction?.receiptNumber && <Text style={{ marginTop: 8, color: "#047857", fontSize: 12, fontWeight: "bold" }}>M-Pesa receipt: {paymentStatusQuery.data.transaction.receiptNumber}</Text>}
           {paymentStatusQuery.data?.paymentStatus === "review_required" && <Text style={{ marginTop: 6, color: "#b45309", fontSize: 11 }}>This payment needs manual verification. Contact Beimma support and quote order #{order.id}.</Text>}
           {paymentStatusQuery.data?.paymentStatus === "failed" && <View style={{ marginTop: 9 }}>
