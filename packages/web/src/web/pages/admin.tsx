@@ -14,13 +14,14 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: "#8b5cf6", delivered: "#16a34a", cancelled: "#ef4444",
 };
 
-function AdminDashboard() {
+function AdminDashboard({ staff }: { staff: any }) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup" | "customers">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup" | "customers" | "team">("overview");
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false, wholesalePrice: "", reorderLevel: "0" });
   const [pickupDraft, setPickupDraft] = useState({ name: "", county: "", town: "", area: "", address: "", phone: "", capacityPerSlot: "20", instructions: "" });
   const [collectionCodes, setCollectionCodes] = useState<Record<number, string>>({});
+  const [newStaff, setNewStaff] = useState({ fullName: "", email: "", password: "", role: "procurement" });
 
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
@@ -54,6 +55,47 @@ function AdminDashboard() {
     queryKey: ["admin-customer-accounts"],
     queryFn: async () => (await api.admin["customer-accounts"].$get()).json(),
     enabled: activeTab === "customers",
+  });
+  const staffUsersQ = useQuery({
+    queryKey: ["staff-users"],
+    queryFn: async () => (await api["staff-auth"].users.$get()).json(),
+    enabled: activeTab === "team" && staff.role === "owner",
+  });
+  const staffAuditQ = useQuery({
+    queryKey: ["staff-audit-logs"],
+    queryFn: async () => (await api["staff-auth"]["audit-logs"].$get()).json(),
+    enabled: activeTab === "team" && staff.role === "owner",
+  });
+  const createStaffUser = useMutation({
+    mutationFn: async () => {
+      const response = await api["staff-auth"].users.$post({ json: newStaff as any });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Staff account could not be created.");
+      }
+      return response.json();
+    },
+    onSuccess: async () => {
+      setNewStaff({ fullName: "", email: "", password: "", role: "procurement" });
+      await queryClient.invalidateQueries({ queryKey: ["staff-users"] });
+      await queryClient.invalidateQueries({ queryKey: ["staff-audit-logs"] });
+    },
+  });
+  const updateStaffUser = useMutation({
+    mutationFn: async ({ id, role, isActive }: { id: string; role?: string; isActive?: boolean }) => {
+      const response = await api["staff-auth"].users[":id"].$patch({
+        param: { id }, json: { role, isActive } as any,
+      });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Staff account could not be updated.");
+      }
+      return response.json();
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["staff-users"] });
+      await queryClient.invalidateQueries({ queryKey: ["staff-audit-logs"] });
+    },
   });
   const updateCustomerAccount = useMutation({
     mutationFn: async ({ id, approvalStatus, wholesaleEnabled }: { id: string; approvalStatus?: string; wholesaleEnabled?: boolean }) => {
@@ -152,10 +194,18 @@ function AdminDashboard() {
   const TABS = [
     { key: "overview", label: "Overview", icon: <TrendingUp size={16} /> },
     { key: "orders", label: "Orders", icon: <ShoppingBag size={16} /> },
-    { key: "products", label: "Products", icon: <Package size={16} /> },
-    { key: "riders", label: "Riders", icon: <Truck size={16} /> },
-    { key: "pickup", label: "Pickup points", icon: <MapPin size={16} /> },
-    { key: "customers", label: "Business accounts", icon: <Users size={16} /> },
+    ...(staff.role === "owner" || staff.role === "admin" || staff.role === "viewer"
+      ? [{ key: "products", label: "Products", icon: <Package size={16} /> }]
+      : []),
+    ...(staff.role === "owner" || staff.role === "admin" || staff.role === "fulfilment"
+      ? [{ key: "riders", label: "Riders", icon: <Truck size={16} /> }, { key: "pickup", label: "Pickup points", icon: <MapPin size={16} /> }]
+      : []),
+    ...(staff.role === "owner" || staff.role === "admin"
+      ? [{ key: "customers", label: "Business accounts", icon: <Users size={16} /> }]
+      : []),
+    ...(staff.role === "owner"
+      ? [{ key: "team", label: "Team & audit", icon: <Users size={16} /> }]
+      : []),
   ];
 
   return (
@@ -182,7 +232,7 @@ function AdminDashboard() {
                 {t.icon} {t.label}
               </button>
             ))}
-            <Link to="/admin/procurement"><button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-500 hover:bg-gray-50 transition-all"><Package size={16} /> Procurement & Inventory</button></Link>
+            {(staff.role === "owner" || staff.role === "admin" || staff.role === "procurement") && <Link to="/admin/procurement"><button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-500 hover:bg-gray-50 transition-all"><Package size={16} /> Procurement & Inventory</button></Link>}
           </nav>
           <div className="p-3 border-t border-gray-100">
             <Link to="/rider">
@@ -364,6 +414,55 @@ function AdminDashboard() {
           )}
 
           {/* Riders */}
+          {activeTab === "team" && staff.role === "owner" && (
+            <div>
+              <h1 className="mb-2 text-2xl font-bold text-gray-900">Team & access</h1>
+              <p className="mb-6 text-sm text-gray-500">Create named staff accounts, assign only the access each role needs, and review the recent staff activity log.</p>
+              {(createStaffUser.isError || updateStaffUser.isError) && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{((createStaffUser.error || updateStaffUser.error) as Error).message}</p>}
+              <div className="mb-6 rounded-2xl border border-slate-100 bg-white p-5">
+                <h2 className="mb-4 font-bold text-slate-900">Add a staff member</h2>
+                <form onSubmit={event=>{event.preventDefault();createStaffUser.mutate();}} className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-600">Full name<input required maxLength={100} value={newStaff.fullName} onChange={e=>setNewStaff({...newStaff,fullName:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal"/></label>
+                  <label className="text-xs font-semibold text-slate-600">Work email<input required type="email" maxLength={160} value={newStaff.email} onChange={e=>setNewStaff({...newStaff,email:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal"/></label>
+                  <label className="text-xs font-semibold text-slate-600">Temporary password (14+ characters)<input required type="password" minLength={14} autoComplete="new-password" value={newStaff.password} onChange={e=>setNewStaff({...newStaff,password:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal"/></label>
+                  <label className="text-xs font-semibold text-slate-600">Role<select value={newStaff.role} onChange={e=>setNewStaff({...newStaff,role:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal"><option value="admin">Administrator</option><option value="procurement">Procurement</option><option value="fulfilment">Fulfilment</option><option value="viewer">Read-only viewer</option><option value="owner">Owner</option></select></label>
+                  <p className="text-xs leading-5 text-slate-500 sm:col-span-2">Share the temporary password securely. Staff should use a unique password and sign out on shared devices.</p>
+                  <button type="submit" disabled={createStaffUser.isPending || newStaff.password.length<14} className="rounded-xl bg-[#23676A] px-4 py-3 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">{createStaffUser.isPending?"Creating account…":"Create staff account"}</button>
+                </form>
+              </div>
+
+              <div className="mb-7">
+                <h2 className="mb-3 text-lg font-bold text-slate-900">Staff accounts</h2>
+                {staffUsersQ.isLoading && <p className="text-sm text-slate-500">Loading staff accounts…</p>}
+                <div className="space-y-3">
+                  {(staffUsersQ.data as any)?.users?.map((member:any)=><div key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-4">
+                    <div><p className="font-bold text-slate-900">{member.fullName}</p><p className="mt-1 text-xs text-slate-500">{member.email}</p><p className="mt-1 text-xs text-slate-400">{member.lastLoginAt ? "Last sign-in: " + new Date(member.lastLoginAt).toLocaleString() : "Never signed in"}</p></div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select value={member.role} onChange={e=>updateStaffUser.mutate({id:member.id,role:e.target.value})} className="rounded-lg border border-slate-200 px-2 py-2 text-xs">
+                        <option value="owner">Owner</option><option value="admin">Administrator</option><option value="procurement">Procurement</option><option value="fulfilment">Fulfilment</option><option value="viewer">Read-only</option>
+                      </select>
+                      <button type="button" disabled={member.id===staff.id || updateStaffUser.isPending} onClick={()=>updateStaffUser.mutate({id:member.id,isActive:!member.isActive})} className={"rounded-lg border px-3 py-2 text-xs font-semibold "+(member.isActive?"border-amber-200 text-amber-700":"border-emerald-200 text-emerald-700")}>{member.id===staff.id?"You":member.isActive?"Deactivate":"Activate"}</button>
+                      <span className={"rounded-full px-2 py-1 text-xs font-semibold "+(member.isActive?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{member.isActive?"Active":"Inactive"}</span>
+                    </div>
+                  </div>)}
+                  {!(staffUsersQ.data as any)?.users?.length && !staffUsersQ.isLoading && <div className="rounded-xl border border-dashed border-slate-200 p-6 text-sm text-slate-500">No staff accounts found.</div>}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-slate-900">Recent activity</h2><span className="text-xs text-slate-500">Latest 100 events</span></div>
+                {staffAuditQ.isLoading && <p className="text-sm text-slate-500">Loading audit events…</p>}
+                <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white">
+                  {(staffAuditQ.data as any)?.logs?.map((log:any)=><div key={log.id} className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 p-3 last:border-0">
+                    <div><p className="text-sm font-semibold text-slate-800">{String(log.action).replaceAll("_"," ")}</p><p className="mt-1 text-xs text-slate-500">{log.staffEmail} · {log.entityType}{log.entityId ? " #" + log.entityId : ""}</p></div>
+                    <time className="text-xs text-slate-400">{log.createdAt ? new Date(log.createdAt).toLocaleString() : ""}</time>
+                  </div>)}
+                  {!(staffAuditQ.data as any)?.logs?.length && !staffAuditQ.isLoading && <div className="p-6 text-sm text-slate-500">No staff activity has been recorded yet.</div>}
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === "customers" && (
             <div>
               <h1 className="mb-2 text-2xl font-bold text-gray-900">Business & organisation accounts</h1>
