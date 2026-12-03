@@ -3,7 +3,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
-import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star, CalendarDays } from "lucide-react-native";
+import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star, CalendarDays, Sparkles } from "lucide-react-native";
 import { setCustomerAccountType } from "../../lib/customer-mode";
 import { clearCustomerSession, getCustomerProfile } from "../../lib/customer-auth";
 
@@ -160,6 +160,7 @@ export default function ProfileScreen() {
         {/* Quick links */}
         <Section title="My Account">
           <NavItem icon={<CalendarDays size={18} color="#38A3A5" />} label="Weekly meal planner" onPress={() => router.push("/meal-planner" as any)} />
+          <NavItem icon={<Sparkles size={18} color="#38A3A5" />} label="Beimma AI Kitchen" onPress={() => router.push("/ai-kitchen" as any)} />
           <NavItem
             icon={<Package size={18} color="#38A3A5" />}
             label="My Orders"
