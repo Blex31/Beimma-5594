@@ -77,7 +77,7 @@ export default function CartPage() {
 
   return (
     <Layout>
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">{mode === "mama_mboga" ? "Your shop restock list" : "Your Cart" } ({items.length} items)</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold text-gray-900">{mode === "mama_mboga" ? "Your shop restock list" : "Your Cart" } ({items.length} items)</h1><Link to="/ai-kitchen" className="rounded-full bg-[#E6F2EF] px-4 py-2.5 text-sm font-bold text-[#23676A] hover:bg-[#F5F5DC]">Cook from my basket ✨</Link></div>
       {mode === "mama_mboga" && <p className="mb-6 text-sm text-slate-500">Adjust quantities for your shop. Ask Beimma for bulk pricing before confirming an order.</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
