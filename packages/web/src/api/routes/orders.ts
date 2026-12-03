@@ -5,7 +5,7 @@ import { eq, desc, and, ne, gte, lt, gt, isNull, or, sql } from "drizzle-orm";
 import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 import { randomBytes } from "node:crypto";
 import { getAuthenticatedCustomer } from "../auth";
-import { VALID_ORDER_STATUSES, isOrderStatus, canTransitionOrderStatus } from "../lib/order-transitions";
+import { isOrderStatus, canTransitionOrderStatus } from "../lib/order-transitions";
 
 const pickupSlots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(new Date(value + "T00:00:00Z").getTime()) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
