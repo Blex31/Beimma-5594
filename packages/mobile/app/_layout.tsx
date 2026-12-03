@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="auth" />
           <Stack.Screen name="meal-planner" options={{ headerShown: true, title: "Weekly meal planner", headerStyle: { backgroundColor: "#38A3A5" }, headerTintColor: "white" }} />
+          <Stack.Screen name="ai-kitchen" options={{ headerShown: true, title: "Beimma AI Kitchen", headerStyle: { backgroundColor: "#38A3A5" }, headerTintColor: "white" }} />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="product/[id]" options={{ headerShown: true, title: "Product", headerStyle: { backgroundColor: "#38A3A5" }, headerTintColor: "white" }} />
           <Stack.Screen name="checkout" options={{ headerShown: true, title: "Checkout", headerStyle: { backgroundColor: "#38A3A5" }, headerTintColor: "white" }} />
