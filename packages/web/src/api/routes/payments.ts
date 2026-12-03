@@ -73,6 +73,43 @@ function metadataValue(items: unknown, name: string): unknown {
   return found?.Value;
 }
 
+async function queryDarajaStk(config: DarajaConfig, payment: typeof schema.paymentTransactions.$inferSelect) {
+  if (!payment.checkoutRequestId || !payment.merchantRequestId) {
+    throw new Error("DAR AJA_REQUEST_REFERENCE_MISSING");
+  }
+  const accessToken = await getAccessToken(config);
+  const timestamp = formatDarajaTimestamp(new Date());
+  const password = Buffer.from(config.shortcode + config.passkey + timestamp).toString("base64");
+  const response = await fetch(config.baseUrl + "/mpesa/stkpushquery/v1/query", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + accessToken,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      BusinessShortCode: config.shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      CheckoutRequestID: payment.checkoutRequestId,
+    }),
+  });
+  const result = await response.json().catch(() => null) as any;
+  if (!response.ok || String(result?.ResponseCode) !== "0") {
+    throw new Error("DAR AJA_QUERY_NOT_ACCEPTED");
+  }
+  if (result?.CheckoutRequestID !== payment.checkoutRequestId ||
+      result?.MerchantRequestID !== payment.merchantRequestId) {
+    throw new Error("DAR AJA_QUERY_REFERENCE_MISMATCH");
+  }
+  return result as {
+    CheckoutRequestID: string;
+    MerchantRequestID: string;
+    ResultCode?: string | number;
+    ResultDesc?: string;
+  };
+}
+
 async function failInitiation(paymentId: string, orderId: number, description: string) {
   await db.transaction(async (tx) => {
     await tx.update(schema.paymentTransactions).set({
@@ -244,34 +281,14 @@ export const payments = new Hono()
     if (!claimed) return c.json({ error: "Payment status was checked recently. Try again shortly." }, 429);
 
     try {
-      const accessToken = await getAccessToken(config);
-      const timestamp = formatDarajaTimestamp(now);
-      const password = Buffer.from(config.shortcode + config.passkey + timestamp).toString("base64");
-      const response = await fetch(config.baseUrl + "/mpesa/stkpushquery/v1/query", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + accessToken,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          BusinessShortCode: config.shortcode,
-          Password: password,
-          Timestamp: timestamp,
-          CheckoutRequestID: payment.checkoutRequestId,
-        }),
-      });
-      const result = await response.json().catch(() => null) as any;
-      if (!response.ok || String(result?.ResponseCode) !== "0") {
-        return c.json({ error: "Safaricom could not check this request yet. Try again shortly." }, 502);
-      }
-      if (result?.CheckoutRequestID && result.CheckoutRequestID !== payment.checkoutRequestId) {
-        return c.json({ error: "Safaricom returned a different payment reference. Contact Beimma support." }, 502);
-      }
-      if (result?.ResultCode === undefined || result?.ResultCode === null || result?.ResultCode === "") {
+      const result = await queryDarajaStk(config, payment);
+      if (result.ResultCode === undefined || result.ResultCode === null || result.ResultCode === "") {
         return c.json({ status: "pending", message: "Safaricom is still processing the payment." }, 200);
       }
       const resultCode = Number(result.ResultCode);
+      if (!Number.isFinite(resultCode)) {
+        return c.json({ status: "pending", message: "Safaricom has not returned a final payment result." }, 200);
+      }
       const description = String(result.ResultDesc || "Safaricom returned a payment result.").slice(0, 500);
       if (!Number.isFinite(resultCode)) {
         return c.json({ status: "pending", message: "Safaricom has not returned a final payment result." }, 200);
@@ -371,6 +388,20 @@ export const payments = new Hono()
     const receiptNumber = String(metadataValue(metadata, "MpesaReceiptNumber") || "");
     const receivedPhone = normalizeKenyanPhone(String(metadataValue(metadata, "PhoneNumber") ?? ""));
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, payment.orderId)).limit(1);
+
+    // Callback requests are not cryptographically signed by Daraja. The secret callback
+    // path is an additional gate; confirm every callback result against Daraja's own
+    // authenticated STK Query response before changing payment state.
+    let providerQuery: Awaited<ReturnType<typeof queryDarajaStk>>;
+    try {
+      providerQuery = await queryDarajaStk(config, payment);
+    } catch {
+      return c.json({ ResultCode: 0, ResultDesc: "Acknowledged; provider verification pending." }, 200);
+    }
+    const providerResultCode = Number(providerQuery.ResultCode);
+    if (!Number.isFinite(providerResultCode) || providerResultCode !== resultCode) {
+      return c.json({ ResultCode: 0, ResultDesc: "Acknowledged; provider result is not final or did not match." }, 200);
+    }
 
     if (resultCode !== 0) {
       if (queryAlreadyConfirmed) return c.json({ ResultCode: 0, ResultDesc: "Acknowledged" }, 200);
