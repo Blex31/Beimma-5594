@@ -108,6 +108,7 @@ export default function CheckoutScreen() {
       }
 
       const response = await api.orders.$post({ json: {
+        sessionId,
         addressId,
         fulfilmentType,
         pickupPointId: fulfilmentType === "pickup" ? selectedPickupPoint : null,
