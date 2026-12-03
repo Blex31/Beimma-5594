@@ -1,59 +1,145 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
-import { Phone, Package, CheckCircle, Navigation, Leaf, MapPin, Clock } from "lucide-react";
+import { Phone, Package, CheckCircle, Navigation, Leaf, MapPin, Clock, LocateFixed } from "lucide-react";
 
 export default function RiderPage() {
   const queryClient = useQueryClient();
-  const [riderId, setRiderId] = useState<number>(1);
-  const [riderPos, setRiderPos] = useState({ x: 30, y: 60 });
+  const [riderId, setRiderId] = useState<number | null>(null);
+  const [isSharingLocation, setIsSharingLocation] = useState(false);
+  const [geoMessage, setGeoMessage] = useState("");
+  const watchId = useRef<number | null>(null);
+
+  const staffSessionQ = useQuery({
+    queryKey: ["staff-session"],
+    queryFn: async () => {
+      const response = await api["staff-auth"].me.$get();
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Staff sign-in is required.");
+      return payload.staff;
+    },
+  });
+  const staff = staffSessionQ.data;
+  const canAccess = !!staff && ["owner", "admin", "fulfilment"].includes(staff.role);
 
   const { data: ridersData } = useQuery({
     queryKey: ["riders"],
-    queryFn: async () => (await api.riders.$get()).json(),
+    queryFn: async () => {
+      const response = await api.riders.$get();
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not load riders.");
+      return payload;
+    },
+    enabled: canAccess,
   });
 
   const { data: ordersData } = useQuery({
     queryKey: ["admin-orders"],
-    queryFn: async () => (await api.admin.orders.$get()).json(),
-    refetchInterval: 8000,
+    queryFn: async () => {
+      const response = await api.admin.orders.$get();
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not load orders.");
+      return payload;
+    },
+    refetchInterval: canAccess ? 8000 : false,
+    enabled: canAccess,
   });
+
+  const riders = (ridersData as any)?.riders || [];
+  useEffect(() => {
+    if (riders.length && !riders.some((r: any) => r.id === riderId)) setRiderId(riders[0].id);
+  }, [ridersData, riderId, riders]);
+
+  const currentRider = riders.find((r: any) => r.id === riderId) || riders[0] || null;
 
   const updateLocation = useMutation({
     mutationFn: async ({ lat, lng }: { lat: number; lng: number }) => {
-      await api.riders[":id"].location.$patch({
-        param: { id: String(riderId) },
-        json: { lat, lng, heading: 90 },
+      if (!currentRider) throw new Error("Select a rider before sharing a location.");
+      const response = await api.riders[":id"].location.$patch({
+        param: { id: String(currentRider.id) },
+        json: { lat, lng, heading: 0 },
       });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Rider location could not be updated.");
+      }
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["riders"] }),
   });
 
   const updateStatus = useMutation({
     mutationFn: async (status: string) => {
-      await api.riders[":id"].status.$patch({ param: { id: String(riderId) }, json: { status } });
+      if (!currentRider) throw new Error("Select a rider.");
+      const response = await api.riders[":id"].status.$patch({ param: { id: String(currentRider.id) }, json: { status } });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Rider status could not be updated.");
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["riders"] }),
   });
 
   const updateOrderStatus = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: string }) => {
-      await api.orders[":id"].status.$patch({ param: { id: String(id) }, json: { status } });
+      const response = await api.orders[":id"].status.$patch({ param: { id: String(id) }, json: { status } });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Order status could not be updated.");
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
 
-  // Simulate rider GPS movement
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setRiderPos(prev => ({
-        x: Math.max(5, Math.min(90, prev.x + (Math.random() - 0.5) * 5)),
-        y: Math.max(5, Math.min(90, prev.y + (Math.random() - 0.5) * 5)),
-      }));
-      // Update backend location
-      updateLocation.mutate({ lat: -1.29 + (Math.random() - 0.5) * 0.02, lng: 36.82 + (Math.random() - 0.5) * 0.02 });
-    }, 5000);
-    return () => clearInterval(interval);
+  function stopLocationSharing() {
+    if (watchId.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId.current);
+    watchId.current = null;
+    setIsSharingLocation(false);
+  }
+
+  function startLocationSharing() {
+    if (!currentRider) {
+      setGeoMessage("Choose a rider before sharing a location.");
+      return;
+    }
+    if (!navigator.geolocation) {
+      setGeoMessage("This browser does not support location sharing.");
+      return;
+    }
+    if (watchId.current !== null) return;
+    setGeoMessage("Waiting for location permission...");
+    watchId.current = navigator.geolocation.watchPosition(
+      (position) => {
+        updateLocation.mutate({ lat: position.coords.latitude, lng: position.coords.longitude });
+        setIsSharingLocation(true);
+        setGeoMessage("This device is sharing its current location for " + currentRider.name + ".");
+      },
+      (error) => {
+        stopLocationSharing();
+        setGeoMessage(error.message || "Location permission was not granted.");
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+  }
+
+  useEffect(() => () => {
+    if (watchId.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId.current);
+  }, []);
+
+  const activeOrders = ((ordersData as any)?.orders || []).filter((o: any) =>
+    o.riderId === currentRider?.id && ["confirmed", "preparing", "out_for_delivery"].includes(o.status)
+  );
+
+  if (staffSessionQ.isLoading) return <div className="flex min-h-screen items-center justify-center bg-[#f9fafb] text-sm text-slate-500">Checking fulfilment staff access...</div>;
+  if (!canAccess) return <div className="flex min-h-screen items-center justify-center bg-[#f9fafb] p-4">
+    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
+      <h1 className="text-xl font-bold text-slate-900">Fulfilment access required</h1>
+      <p className="mt-2 text-sm leading-6 text-slate-600">{staffSessionQ.isError ? "Sign in with a Beimma staff account to continue." : "Your staff role does not include delivery fulfilment access."}</p>
+      <Link to="/admin" className="mt-5 inline-flex rounded-xl bg-[#23676A] px-4 py-3 text-sm font-semibold text-white">Go to staff sign in</Link>
+    </div>
+  </div>;
+
+  return () => clearInterval(interval);
   }, [riderId]);
 
   const riders = ridersData?.riders || [];
@@ -88,69 +174,62 @@ export default function RiderPage() {
       <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
         {/* Rider selector */}
         <div className="card p-4">
-          <p className="text-xs font-semibold text-gray-400 uppercase mb-2">Switch Rider View</p>
-          <div className="flex gap-2 flex-wrap">
+          <p className="text-xs font-semibold text-gray-400 uppercase mb-2">Select rider for fulfilment updates</p>
+          {riders.length === 0 ? <p className="text-sm text-slate-500">No rider accounts are configured yet. Add riders in the staff dashboard first.</p> : <div className="flex gap-2 flex-wrap">
             {riders.map((r: any) => (
-              <button key={r.id} onClick={() => setRiderId(r.id)}
+              <button key={r.id} onClick={() => { stopLocationSharing(); setRiderId(r.id); setGeoMessage(""); }}
                 className="px-3 py-1.5 rounded-full text-sm font-medium transition-all"
                 style={{ background: riderId === r.id ? "#38A3A5" : "#f3f4f6", color: riderId === r.id ? "white" : "#374151" }}>
                 {r.name?.split(" ")[0]}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
 
-        {/* Status toggle */}
-        <div className="card p-4 flex items-center justify-between">
-          <div>
-            <p className="font-semibold text-gray-900">Go Online</p>
-            <p className="text-xs text-gray-400">Set yourself as available for deliveries</p>
+                {/* Rider availability */}
+        <div className="card p-4">
+          <div className="mb-3">
+            <p className="font-semibold text-gray-900">Rider availability</p>
+            <p className="text-xs text-gray-400">Supervisor controls for the selected delivery rider</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {["available", "busy", "offline"].map(s => (
-              <button key={s} onClick={() => updateStatus.mutate(s)}
-                className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all capitalize"
+              <button key={s} onClick={() => updateStatus.mutate(s)} disabled={!currentRider || updateStatus.isPending}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all capitalize disabled:opacity-40"
                 style={{ background: currentRider?.status === s ? (s === "available" ? "#38A3A5" : s === "busy" ? "#FFDA63" : "#6b7280") : "#f3f4f6", color: currentRider?.status === s ? "white" : "#374151" }}>
                 {s}
               </button>
             ))}
           </div>
+          {updateStatus.isError && <p role="alert" className="mt-2 text-xs text-red-600">{(updateStatus.error as Error).message}</p>}
         </div>
 
-        {/* Live map */}
-        <div className="card overflow-hidden">
-          <div className="map-container" style={{ height: "200px" }}>
-            <div className="map-grid" />
-            <div className="map-road-h" style={{ top: "50%" }} />
-            <div className="map-road-h" style={{ top: "75%" }} />
-            <div className="map-road-v" style={{ left: "33%" }} />
-            <div className="map-road-v" style={{ left: "66%" }} />
-
-            <div className="absolute transition-all duration-3000 ease-linear"
-              style={{ left: `${riderPos.x}%`, top: `${riderPos.y}%`, transform: "translate(-50%,-50%)" }}>
-              <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg shadow-lg animate-pulse-green"
-                style={{ background: "white", border: "3px solid #38A3A5" }}>
-                🏍️
-              </div>
+        {/* Verified device location */}
+        <div className="card overflow-hidden p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold text-gray-900">Rider location</p>
+              <p className="mt-1 text-xs leading-5 text-gray-500">Location is only updated while a fulfilment staff member explicitly shares this device location.</p>
             </div>
-
-            <div className="absolute bottom-2 left-2 bg-white/90 rounded-lg px-2 py-1 text-xs font-medium shadow-sm flex items-center gap-1">
-              <Navigation size={10} style={{ color: "#38A3A5" }} />
-              Live tracking active
-            </div>
+            <span className="rounded-full px-2 py-1 text-xs font-semibold" style={{ background: isSharingLocation ? "#dcfce7" : "#f3f4f6", color: isSharingLocation ? "#166534" : "#64748b" }}>{isSharingLocation ? "Sharing location" : "Not sharing"}</span>
           </div>
-          {currentRider?.location && (
-            <div className="px-3 py-2 flex items-center gap-1.5 text-xs text-gray-400 border-t border-gray-50">
-              <MapPin size={12} />
-              {currentRider.location.lat?.toFixed(4)}, {currentRider.location.lng?.toFixed(4)}
-            </div>
-          )}
+          {currentRider?.location ? <div className="mt-4 rounded-xl bg-slate-50 p-3">
+            <p className="flex items-center gap-2 text-sm font-semibold text-slate-800"><MapPin size={14}/> {currentRider.location.lat?.toFixed(5)}, {currentRider.location.lng?.toFixed(5)}</p>
+            <p className="mt-1 text-xs text-slate-500">Last recorded: {currentRider.location.updatedAt ? new Date(currentRider.location.updatedAt).toLocaleString("en-KE") : "Timestamp unavailable"}</p>
+          </div> : <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">No location has been received for this rider yet.</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!isSharingLocation
+              ? <button type="button" disabled={!currentRider || updateLocation.isPending} onClick={startLocationSharing} className="inline-flex items-center gap-2 rounded-xl bg-[#23676A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"><LocateFixed size={15}/> Share this device location</button>
+              : <button type="button" onClick={stopLocationSharing} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700">Stop sharing</button>}
+          </div>
+          {geoMessage && <p role="status" className="mt-3 text-xs text-slate-600">{geoMessage}</p>}
+          {updateLocation.isError && <p role="alert" className="mt-2 text-xs text-red-600">{(updateLocation.error as Error).message}</p>}
         </div>
 
         {/* Active orders */}
         <div>
           <h2 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
-            <Package size={18} style={{ color: "#38A3A5" }} /> Active Deliveries ({activeOrders.length})
+            <Package size={18} style={{ color: "#38A3A5" }} /> Assigned active deliveries ({activeOrders.length})
           </h2>
           {activeOrders.length === 0 ? (
             <div className="card p-8 text-center">
