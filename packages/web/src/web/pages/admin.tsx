@@ -315,20 +315,22 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
                       {order.status}
                     </span>
                     <p className="font-bold text-sm" style={{ color: "#16a34a" }}>KES {order.total?.toFixed(0)}</p>
-                    <select
-                      value={order.status}
-                      onChange={e => updateOrderStatus.mutate({ id: order.id, status: e.target.value, collectionCode: collectionCodes[order.id] })}
-                      className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:border-green-500"
-                    >
-                      {(order.fulfilmentType === "pickup"
-                        ? ["pending", "confirmed", "preparing", "ready_for_pickup", "delivered", "cancelled"]
-                        : ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"]).map(s => (
-                        <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
-                      ))}
-                    </select>
-                    {order.fulfilmentType === "pickup" && order.status === "ready_for_pickup" && (
-                      <input aria-label={`Collection code for order ${order.id}`} value={collectionCodes[order.id] || ""} onChange={e=>setCollectionCodes(old=>({...old,[order.id]:e.target.value.toUpperCase()}))} placeholder="Collection code" maxLength={6} className="w-28 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-mono"/>
-                    )}
+                    {(staff.role === "owner" || staff.role === "admin" || staff.role === "fulfilment") ? <>
+                      <select
+                        value={order.status}
+                        onChange={e => updateOrderStatus.mutate({ id: order.id, status: e.target.value, collectionCode: collectionCodes[order.id] })}
+                        className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:border-green-500"
+                      >
+                        {(order.fulfilmentType === "pickup"
+                          ? ["pending", "confirmed", "preparing", "ready_for_pickup", "delivered", "cancelled"]
+                          : ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"]).map(s => (
+                          <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
+                        ))}
+                      </select>
+                      {order.fulfilmentType === "pickup" && order.status === "ready_for_pickup" && (
+                        <input aria-label={`Collection code for order ${order.id}`} value={collectionCodes[order.id] || ""} onChange={e=>setCollectionCodes(old=>({...old,[order.id]:e.target.value.toUpperCase()}))} placeholder="Collection code" maxLength={6} className="w-28 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-mono"/>
+                      )}
+                    </> : <span className="text-xs text-slate-500">Read only</span>}
                     <Link to={`/track/${order.id}`}>
                       <button className="text-xs text-blue-600 hover:underline">View</button>
                     </Link>
@@ -346,13 +348,13 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
             <div>
               <div className="flex items-center justify-between mb-6">
                 <h1 className="text-2xl font-bold text-gray-900">Products</h1>
-                <button onClick={() => setShowAddProduct(true)}
+                {(staff.role === "owner" || staff.role === "admin") && <button onClick={() => setShowAddProduct(true)}
                   className="btn-primary text-sm flex items-center gap-2">
                   <Plus size={16} /> Add Product
-                </button>
+                </button>}
               </div>
 
-              {showAddProduct && (
+              {showAddProduct && (staff.role === "owner" || staff.role === "admin") && (
                 <div className="card p-5 mb-5 animate-fade-up">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-gray-900">New Product</h3>
@@ -407,10 +409,10 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
                       {p.isBestSeller && <span className="badge badge-green text-xs">Top</span>}
                       {p.isFlashSale && <span className="badge badge-orange text-xs">Sale</span>}
                     </div>
-                    <button onClick={() => deleteProduct.mutate(p.id)}
+                    {(staff.role === "owner" || staff.role === "admin") && <button onClick={() => deleteProduct.mutate(p.id)}
                       className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-red-50 transition-colors">
                       <Trash2 size={14} color="#ef4444" />
-                    </button>
+                    </button>}
                   </div>
                 ))}
               </div>
