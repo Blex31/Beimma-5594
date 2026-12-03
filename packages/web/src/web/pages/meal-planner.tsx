@@ -87,12 +87,12 @@ export default function MealPlannerPage() {
     return Object.fromEntries(items.map((item: any) => {
       const choices = [
         ...(item.products || []),
-        ...(item.substitutions || []).filter((product: any) => product.unit === item.unit),
+        ...(item.substitutions || []),
       ];
       const deduped = Array.from(new Map(choices.map((p: any) => [p.productId ?? p.id, p])).values()) as any[];
       const existing = selectedProducts[item.ingredientId];
       const selected = deduped.find((p: any) => (p.id ?? p.productId) === existing)
-        || deduped.find((p: any) => p.stock >= item.quantity && p.unit === item.unit)
+        || deduped.find((p: any) => p.canFulfil)
         || deduped[0];
       return [item.ingredientId, selected ? (selected.id ?? selected.productId) : 0];
     }));
@@ -104,8 +104,8 @@ export default function MealPlannerPage() {
         const productId = selectedProducts[item.ingredientId] || productChoices[item.ingredientId];
         if (!productId) return [];
         const product = [...(item.products || []), ...(item.substitutions || [])].find((p: any) => (p.id ?? p.productId) === productId);
-        if (!product || product.unit !== item.unit || product.stock < item.quantity) return [];
-        return [{ productId, quantity: item.quantity }];
+        if (!product || !product.canFulfil || !product.orderQuantity) return [];
+        return [{ productId, quantity: product.orderQuantity }];
       });
       if (!items.length) throw new Error("Choose at least one available matching product before adding groceries.");
       const response = await api["meal-planner"]["my-plan"]["add-to-cart"].$post({ json: { sessionId: getSessionId(), items } });
@@ -184,7 +184,7 @@ export default function MealPlannerPage() {
       {groceriesQuery.isLoading ? <p className="py-8 text-sm text-slate-500">Calculating ingredients and matching Beimma products…</p> : <div className="mt-5 space-y-3">
         {((groceriesQuery.data as any)?.items || []).map((item:any)=><div key={item.ingredientId} className="rounded-2xl border border-slate-100 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold text-slate-900">{item.name}</h3><p className="text-xs text-slate-500">Used in {item.usedInMeals} planned meals</p></div><div className="text-right"><p className="font-bold tabular-nums text-slate-900">{item.quantity} {item.unit}</p><span className={"text-xs font-semibold "+(item.availability==="in_stock"?"text-emerald-700":item.availability==="low_stock"?"text-amber-700":"text-red-700")}>{item.availability.replaceAll("_"," ")}</span></div></div>
-          {(item.products?.length || item.substitutions?.length) ? <div className="mt-3"><label className="block text-xs font-semibold text-slate-600">Choose a matching product or available substitute<select value={selectedProducts[item.ingredientId] || productChoices[item.ingredientId] || ""} onChange={event=>setSelectedProducts(old=>({...old,[item.ingredientId]:Number(event.target.value)}))} className={field+" mt-1"}><option value="">Do not add this ingredient</option>{[...(item.products || []),...(item.substitutions || []).filter((p:any)=>p.unit===item.unit)].map((product:any)=><option key={product.id ?? product.productId} value={product.id ?? product.productId} disabled={product.unit!==item.unit || product.stock<item.quantity}>{product.name} · {product.stock} {product.unit} available{product.unit!==item.unit?" · unit differs":""}{product.stock<item.quantity?" · insufficient stock":""}</option>)}</select></label></div> : <p className="mt-3 flex items-center gap-2 text-xs text-amber-700"><AlertTriangle size={14}/> Not currently matched to a catalogue product. Add it manually or ask Beimma to list it.</p>}
+          {(item.products?.length || item.substitutions?.length) ? <div className="mt-3"><label className="block text-xs font-semibold text-slate-600">Choose a matching product or available substitute<select value={selectedProducts[item.ingredientId] || productChoices[item.ingredientId] || ""} onChange={event=>setSelectedProducts(old=>({...old,[item.ingredientId]:Number(event.target.value)}))} className={field+" mt-1"}><option value="">Do not add this ingredient</option>{[...(item.products || []),...(item.substitutions || [])].map((product:any)=><option key={product.id ?? product.productId} value={product.id ?? product.productId} disabled={!product.canFulfil}>{product.name} · {product.stock} {product.unit} available{product.orderQuantity ? " · need " + product.orderQuantity + " " + product.unit : " · incompatible unit"}{!product.canFulfil?" · insufficient stock":""}</option>)}</select></label></div> : <p className="mt-3 flex items-center gap-2 text-xs text-amber-700"><AlertTriangle size={14}/> Not currently matched to a catalogue product. Add it manually or ask Beimma to list it.</p>}
         </div>)}
       </div>}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

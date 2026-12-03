@@ -99,7 +99,7 @@ function roundedQuantity(value: number, unit: string) {
 }
 
 function measuredPackSize(unit: string): { baseUnit: "kg" | "litre"; amount: number } | null {
-  const match = unit.trim().toLowerCase().replace(/\\s+/g, "").match(/^(\\d+(?:\\.\\d+)?)(g|kg|ml|l|litre|liter|litres|liters)$/);
+  const match = unit.trim().toLowerCase().replace(/\s+/g, "").match(/^(\d+(?:\.\d+)?)(g|kg|ml|l|litre|liter|litres|liters)$/);
   if (!match) return null;
   const amount = Number(match[1]);
   if (!Number.isFinite(amount) || amount <= 0) return null;
@@ -231,7 +231,7 @@ export const mealPlanner = new Hono()
         products: dedupe(productChoices),
         substitutions: safeSubstitutions,
       };
-.sort((a, b) => a.name.localeCompare(b.name));
+    }).sort((a, b) => a.name.localeCompare(b.name));
     return c.json({ weekStart, servings: saved.servings, items }, 200);
   })
   .post("/my-plan/add-to-cart", async (c) => {

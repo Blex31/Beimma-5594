@@ -90,16 +90,16 @@ export default function MealPlannerScreen() {
     mutationFn: async () => {
       const items = ((groceriesQuery.data as any)?.items || []).flatMap((item: any) => {
         const options = [...(item.products || []), ...(item.substitutions || [])]
-          .filter((candidate: any) => candidate.unit === item.unit)
+          .filter((candidate: any) => Number.isFinite(candidate.orderQuantity) && candidate.orderQuantity > 0)
           .filter((candidate: any, index: number, all: any[]) =>
             all.findIndex((other: any) => (other.id ?? other.productId) === (candidate.id ?? candidate.productId)) === index
           );
         const selectedId = selectedProducts[item.ingredientId];
         const selected = options.find((candidate: any) => (candidate.id ?? candidate.productId) === selectedId)
-          || options.find((candidate: any) => candidate.stock >= item.quantity);
+          || options.find((candidate: any) => candidate.canFulfil);
         const productId = selected?.id ?? selected?.productId;
-        return selected && productId && selected.stock >= item.quantity
-          ? [{ productId, quantity: item.quantity }]
+        return selected && productId && selected.canFulfil
+          ? [{ productId, quantity: selected.orderQuantity }]
           : [];
       });
       if (!items.length) throw new Error("There are no fully available matching products to add yet.");
@@ -186,11 +186,11 @@ export default function MealPlannerScreen() {
         <Text style={{ marginBottom: 8, fontSize: 18, fontWeight: "bold", color: "#111827" }}>Your weekly grocery list</Text>
         {(groceriesQuery.data as any)?.items?.map((item: any) => {
           const options = [...(item.products || []), ...(item.substitutions || [])]
-            .filter((candidate: any) => candidate.unit === item.unit)
+            .filter((candidate: any) => Number.isFinite(candidate.orderQuantity) && candidate.orderQuantity > 0)
             .filter((candidate: any, index: number, all: any[]) =>
               all.findIndex((other: any) => (other.id ?? other.productId) === (candidate.id ?? candidate.productId)) === index
             );
-          const defaultOption = options.find((candidate: any) => candidate.stock >= item.quantity);
+          const defaultOption = options.find((candidate: any) => candidate.canFulfil);
           const selectedId = selectedProducts[item.ingredientId] ?? (defaultOption?.id ?? defaultOption?.productId ?? 0);
           return <View key={item.ingredientId} style={[card, { marginBottom: 8 }]}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
@@ -206,11 +206,11 @@ export default function MealPlannerScreen() {
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
                 {options.map((candidate: any) => {
                   const id = candidate.id ?? candidate.productId;
-                  const enough = candidate.stock >= item.quantity;
+                  const enough = candidate.canFulfil;
                   const active = selectedId === id;
                   return <TouchableOpacity key={id} disabled={!enough} onPress={() => setSelectedProducts(old => ({ ...old, [item.ingredientId]: id }))} style={{ maxWidth: "100%", paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: active ? "#23676A" : "#dbe3e7", backgroundColor: active ? "#E6F2EF" : "white", opacity: enough ? 1 : 0.4 }}>
                     <Text style={{ color: "#1f2937", fontSize: 10, fontWeight: "600" }}>{candidate.name}</Text>
-                    <Text style={{ marginTop: 2, color: "#64748b", fontSize: 9 }}>{candidate.stock} {candidate.unit} · KES {Number(candidate.price || 0).toFixed(0)}</Text>
+                    <Text style={{ marginTop: 2, color: "#64748b", fontSize: 9 }}>{candidate.stock} {candidate.unit} · need {candidate.orderQuantity} · KES {Number(candidate.price || 0).toFixed(0)}</Text>
                   </TouchableOpacity>;
                 })}
               </View>
