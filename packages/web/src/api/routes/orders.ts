@@ -10,6 +10,30 @@ const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", 
 const pickupSlots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(new Date(value + "T00:00:00Z").getTime()) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const kenyaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
+function presentOrderItem(item: typeof schema.orderItems.$inferSelect) {
+  let product: Record<string, unknown> = {};
+  try {
+    product = item.productSnapshot ? JSON.parse(item.productSnapshot) as Record<string, unknown> : {};
+  } catch {
+    product = {};
+  }
+  return { ...item, product };
+}
+
+function presentOrder(order: typeof schema.orders.$inferSelect) {
+  let address: Record<string, unknown> | null = null;
+  try {
+    address = order.addressSnapshot ? JSON.parse(order.addressSnapshot) as Record<string, unknown> : null;
+  } catch {
+    address = null;
+  }
+  return {
+    ...order,
+    deliveryAddress: address ? [address.street, address.area, address.city].filter(Boolean).join(", ") : null,
+    collectionCode: order.status === "ready_for_pickup" ? order.collectionCode : null,
+  };
+}
+
 
 export const orders = new Hono()
   .get("/", async (c) => {
@@ -17,10 +41,10 @@ export const orders = new Hono()
     if (!customer) return c.json({ error: "Sign in to view your orders." }, 401);
     const rows = await db.select().from(schema.orders).where(eq(schema.orders.userId, customer.id)).orderBy(desc(schema.orders.createdAt));
     const enriched = await Promise.all(rows.map(async (order) => ({
-      ...order,
-      items: await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id)),
+      ...presentOrder(order),
+      items: (await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id))).map(presentOrderItem),
     })));
-    return c.json({ orders: enriched.map((order) => ({ ...order, collectionCode: order.status === "ready_for_pickup" ? order.collectionCode : null })) }, 200);
+    return c.json({ orders: enriched }, 200);
   })
   .get("/:id", async (c) => {
     const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
@@ -29,7 +53,7 @@ export const orders = new Hono()
     if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid order ID." }, 400);
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
     if (!order || order.userId !== customer.id) return c.json({ error: "Order not found." }, 404);
-    const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
+    const items = (await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id))).map(presentOrderItem);
     let rider = null;
     let pickupPoint = null;
     if (order.pickupPointId) {
@@ -43,8 +67,7 @@ export const orders = new Hono()
         rider = { ...r, location: loc };
       }
     }
-    const safeOrder = { ...order, collectionCode: order.status === "ready_for_pickup" ? order.collectionCode : null };
-    return c.json({ order: safeOrder, items, rider, pickupPoint }, 200);
+    return c.json({ order: presentOrder(order), items, rider, pickupPoint }, 200);
   })
   .post("/", async (c) => {
     const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
