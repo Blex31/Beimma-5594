@@ -5,6 +5,7 @@ import { db } from "../database";
 import * as schema from "../database/schema";
 import { getAuthenticatedCustomer } from "../auth";
 import { requiredProductUnits } from "../lib/pack-units";
+import { findKnownAvoidanceConflict, matchesCatalogueProduct } from "../lib/ai-cooking-utils";
 import { KENYAN_RECIPES } from "./meal-planner";
 
 const quantityUnit = z.enum(["kg", "g", "litre", "ml", "bunch", "piece", "pack"]);
@@ -85,42 +86,10 @@ function consumeAiQuota(customerId: string) {
   current.count += 1;
   return true;
 }
-function normalise(value: string) {
-  return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
-}
-function assertNoKnownAllergen(avoidText: string | undefined, ingredientNames: string[]) {
-  if (!avoidText?.trim()) return;
-  const avoid = avoidText.toLowerCase();
-  const rules: Array<{ triggers: string[]; matches: string[] }> = [
-    { triggers: ["peanut", "groundnut"], matches: ["peanut", "groundnut"] },
-    { triggers: ["tree nut", "cashew", "almond", "walnut", "hazelnut", "pistachio"], matches: ["cashew", "almond", "walnut", "hazelnut", "pistachio", "macadamia"] },
-    { triggers: ["milk", "dairy"], matches: ["milk", "cheese", "yoghurt", "yogurt", "butter", "cream", "ghee"] },
-    { triggers: ["egg"], matches: ["egg"] },
-    { triggers: ["shellfish", "prawn", "shrimp", "crab", "lobster"], matches: ["prawn", "shrimp", "crab", "lobster", "shellfish"] },
-    { triggers: ["fish"], matches: ["fish", "tilapia", "omena", "sardine", "samaki"] },
-    { triggers: ["wheat", "gluten"], matches: ["wheat", "flour", "bread", "chapati", "pasta", "gluten"] },
-    { triggers: ["soy", "soya"], matches: ["soy", "soya"] },
-  ];
-  const blocked = rules.filter((rule) => rule.triggers.some((trigger) => avoid.includes(trigger)))
-    .flatMap((rule) => rule.matches.map(normalise));
-  const conflict = ingredientNames.find((name) => {
-    const candidate = normalise(name);
-    return blocked.some((term) => candidate.includes(term));
-  });
-  if (conflict) throw new Error("AI_ALLERGEN_CONFLICT");
-}
 function toBaseQuantity(quantity: number, unit: string) {
   if (unit === "g") return { quantity: quantity / 1000, unit: "kg" };
   if (unit === "ml") return { quantity: quantity / 1000, unit: "litre" };
   return { quantity, unit };
-}
-function matchesProduct(productName: string, ingredientName: string) {
-  const product = normalise(productName);
-  const ingredient = normalise(ingredientName);
-  if (!product || !ingredient) return false;
-  if (product === ingredient || product.includes(ingredient) || ingredient.includes(product)) return true;
-  const tokens = ingredient.match(/[a-z0-9]{3,}/g) || [];
-  return tokens.length > 0 && tokens.every((token) => product.includes(token));
 }
 function safeProductPrice(product: typeof schema.products.$inferSelect, wholesaleEnabled: boolean) {
   return wholesaleEnabled && product.wholesalePrice !== null ? product.wholesalePrice : product.price;
@@ -131,7 +100,7 @@ function getIngredientMatches(
   wholesaleEnabled: boolean,
 ) {
   const base = toBaseQuantity(ingredient.quantity, ingredient.unit);
-  const nameMatches = products.filter((product) => matchesProduct(product.name, ingredient.name));
+  const nameMatches = products.filter((product) => matchesCatalogueProduct(product.name, ingredient.name));
   const choices: PublicProductChoice[] = nameMatches.flatMap((product) => {
     const orderQuantity = requiredProductUnits(product.unit, base.unit, base.quantity);
     if (orderQuantity === null) return [];
@@ -232,13 +201,13 @@ export const aiCooking = new Hono()
     ].join("\n");
     try {
       const generated = await callGemini(prompt, recipeSuggestionsSchema);
-      assertNoKnownAllergen(parsed.data.allergies, generated.recipes.flatMap((recipe: z.infer<typeof recipeSuggestionsSchema>["recipes"][number]) => recipe.ingredients.map((ingredient) => ingredient.name)));
+      if (findKnownAvoidanceConflict(parsed.data.allergies, generated.recipes.flatMap((recipe: z.infer<typeof recipeSuggestionsSchema>["recipes"][number]) => recipe.ingredients.map((ingredient) => ingredient.name))) ) throw new Error("AI_ALLERGEN_CONFLICT");
       const wholesaleEnabled = await customerPricing(auth.customer.id);
       const recipes = generated.recipes.map((recipe: z.infer<typeof recipeSuggestionsSchema>["recipes"][number]) => ({
         ...recipe,
         ingredients: recipe.ingredients.map((ingredient) => ({
           ...ingredient,
-          source: cart.some((item) => matchesProduct(item.name, ingredient.name)) ? "in_basket" : "additional",
+          source: cart.some((item) => matchesCatalogueProduct(item.name, ingredient.name)) ? "in_basket" : "additional",
           ...getIngredientMatches(ingredient, products, wholesaleEnabled),
         })),
       }));
@@ -269,7 +238,7 @@ export const aiCooking = new Hono()
         "Return shoppingList with 1 to 100 entries. Each entry has itemName, numeric quantity, unit (kg, g, litre, ml, bunch, piece, pack), and category from Fresh Vegetables, Fruits, Herbs, Dairy & Eggs, Pantry Staples, Spices, Proteins, Grains & Pasta, Other Cooking Essentials.",
         "Return suggestedMeals as a short list and budgetNote as a short caveat about estimates. Do not make medical or allergen-free guarantees.",
       ].join("\n"), shoppingListSchema);
-      assertNoKnownAllergen(input.allergies, generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => item.itemName));
+      if (findKnownAvoidanceConflict(input.allergies, generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => item.itemName))) throw new Error("AI_ALLERGEN_CONFLICT");
       const wholesaleEnabled = await customerPricing(auth.customer.id);
       const shoppingList = generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => ({
         ...item,
@@ -312,7 +281,7 @@ export const aiCooking = new Hono()
       const suggestedIds = Object.values(generated.plan).flatMap((day) => [day.lunch, day.dinner]).filter((id): id is string => id !== null);
       const suggestedIngredients = KENYAN_RECIPES.filter((recipe) => suggestedIds.includes(recipe.id))
         .flatMap((recipe) => recipe.ingredients.map((ingredient) => ingredient.name));
-      assertNoKnownAllergen(input.allergies, suggestedIngredients);
+      if (findKnownAvoidanceConflict(input.allergies, suggestedIngredients)) throw new Error("AI_ALLERGEN_CONFLICT");
       for (const day of Object.values(generated.plan)) {
         for (const slot of [day.lunch, day.dinner]) {
           if (slot !== null && !allowed.has(slot)) throw new Error("AI_INVALID_RECIPE_ID");
