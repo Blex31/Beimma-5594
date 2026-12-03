@@ -3,13 +3,15 @@ import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq, desc } from "drizzle-orm";
 import { requireStaff } from "../staff-auth";
+import { getAuthenticatedCustomer } from "../auth";
 
 const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
 
 export const orders = new Hono()
   .get("/", async (c) => {
-    const userId = c.req.query("userId") || "guest";
-    const rows = await db.select().from(schema.orders).where(eq(schema.orders.userId, userId)).orderBy(desc(schema.orders.createdAt));
+    const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
+    if (!customer) return c.json({ error: "Sign in to view your orders." }, 401);
+    const rows = await db.select().from(schema.orders).where(eq(schema.orders.userId, customer.id)).orderBy(desc(schema.orders.createdAt));
     const enriched = await Promise.all(rows.map(async (order) => ({
       ...order,
       items: await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id)),
@@ -17,9 +19,12 @@ export const orders = new Hono()
     return c.json({ orders: enriched }, 200);
   })
   .get("/:id", async (c) => {
+    const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
+    if (!customer) return c.json({ error: "Sign in to view this order." }, 401);
     const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid order ID." }, 400);
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
-    if (!order) return c.json({ error: "Not found" }, 404);
+    if (!order || order.userId !== customer.id) return c.json({ error: "Order not found." }, 404);
     const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
     let rider = null;
     if (order.riderId) {
@@ -32,6 +37,8 @@ export const orders = new Hono()
     return c.json({ order, items, rider }, 200);
   })
   .post("/", async (c) => {
+    const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
+    if (!customer) return c.json({ error: "Sign in before placing an order." }, 401);
     const body = await c.req.json();
     const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
     if (!sessionId) return c.json({ error: "A valid cart session is required." }, 400);
@@ -42,7 +49,7 @@ export const orders = new Hono()
     let addressSnapshot = null;
     if (addressId) {
       const [address] = await db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
-      if (!address) return c.json({ error: "Delivery address not found." }, 404);
+      if (!address || address.userId !== customer.id) return c.json({ error: "Delivery address not found." }, 404);
       addressSnapshot = JSON.stringify(address);
     }
     const [availableRider] = await db.select().from(schema.riders).where(eq(schema.riders.status, "available"));
@@ -78,7 +85,7 @@ export const orders = new Hono()
         const deliveryFee = 50;
         const total = Math.max(0, subtotal + deliveryFee - discount);
         const [created] = await tx.insert(schema.orders).values({
-          userId: typeof body?.userId === "string" ? body.userId : "guest",
+          userId: customer.id,
           status: "confirmed", total, subtotal, deliveryFee, discount,
           promoCode: validPromo ? validPromo.code : null,
           addressId, addressSnapshot,
