@@ -1,5 +1,5 @@
 import { createHash, pbkdf2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
 import { Hono, type Context, type Next } from "hono";
 import { db } from "./database";
 import * as schema from "./database/schema";
@@ -234,6 +234,11 @@ export const staffAuth = new Hono()
       }
     }
     return c.json({ success: true }, 200);
+  })
+  .get("/audit-logs", requireStaffRoles("owner"), async (c) => {
+    const logs = await db.select().from(schema.staffAuditLogs)
+      .orderBy(desc(schema.staffAuditLogs.createdAt)).limit(100);
+    return c.json({ logs }, 200);
   })
   .get("/users", requireStaffRoles("owner"), async (c) => {
     const users = await db.select().from(schema.staffAccounts).orderBy(schema.staffAccounts.createdAt);
