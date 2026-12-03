@@ -16,12 +16,13 @@ const STATUS_COLORS: Record<string, string> = {
 
 function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void }) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup" | "customers" | "team">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup" | "customers" | "team" | "payments">("overview");
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false, wholesalePrice: "", reorderLevel: "0" });
   const [pickupDraft, setPickupDraft] = useState({ name: "", county: "", town: "", area: "", address: "", phone: "", capacityPerSlot: "20", instructions: "" });
   const [collectionCodes, setCollectionCodes] = useState<Record<number, string>>({});
   const [newStaff, setNewStaff] = useState({ fullName: "", email: "", password: "", role: "procurement" });
+  const [paymentReviewDrafts, setPaymentReviewDrafts] = useState<Record<string, { decision: "paid" | "failed"; receiptNumber: string; note: string }>>({});
 
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
@@ -55,6 +56,35 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
     queryKey: ["admin-customer-accounts"],
     queryFn: async () => (await api.admin["customer-accounts"].$get()).json(),
     enabled: activeTab === "customers",
+  });
+  const paymentReviewsQ = useQuery({
+    queryKey: ["payment-reviews"],
+    queryFn: async () => {
+      const response = await api.admin["payment-reviews"].$get();
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not load payment reviews.");
+      return payload;
+    },
+    enabled: activeTab === "payments" && (staff.role === "owner" || staff.role === "admin"),
+  });
+  const resolvePaymentReview = useMutation({
+    mutationFn: async ({ id, decision, receiptNumber, note }: { id: string; decision: "paid" | "failed"; receiptNumber: string; note: string }) => {
+      const response = await api.admin["payment-reviews"][":id"].resolve.$patch({
+        param: { id }, json: { decision, receiptNumber, note } as any,
+      });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Payment review could not be resolved.");
+      return payload;
+    },
+    onSuccess: async (_payload, variables) => {
+      setPaymentReviewDrafts(old => {
+        const next = { ...old };
+        delete next[variables.id];
+        return next;
+      });
+      await queryClient.invalidateQueries({ queryKey: ["payment-reviews"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+    },
   });
   const staffUsersQ = useQuery({
     queryKey: ["staff-users"],
@@ -204,6 +234,9 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
       : []),
     ...(staff.role === "owner" || staff.role === "admin"
       ? [{ key: "customers", label: "Business accounts", icon: <Users size={16} /> }]
+      : []),
+    ...(staff.role === "owner" || staff.role === "admin"
+      ? [{ key: "payments", label: "Payment reviews", icon: <AlertCircle size={16} /> }]
       : []),
     ...(staff.role === "owner"
       ? [{ key: "team", label: "Team & audit", icon: <Users size={16} /> }]
@@ -422,6 +455,59 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
           )}
 
           {/* Riders */}
+          {activeTab === "payments" && (staff.role === "owner" || staff.role === "admin") && (
+            <div>
+              <h1 className="mb-2 text-2xl font-bold text-gray-900">M-Pesa payment reviews</h1>
+              <p className="mb-6 text-sm leading-6 text-gray-500">These payments did not match the normal automated checks. Confirm them only after checking the transaction in Safaricom’s authorised records. Manual confirmation requires the receipt number and an audit note.</p>
+              {resolvePaymentReview.isError && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{(resolvePaymentReview.error as Error).message}</p>}
+              {paymentReviewsQ.isLoading && <p className="text-sm text-slate-500">Loading payment reviews…</p>}
+              {paymentReviewsQ.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{(paymentReviewsQ.error as Error).message}</p>}
+              <div className="space-y-3">
+                {(paymentReviewsQ.data as any)?.reviews?.map((payment:any) => {
+                  const draft = paymentReviewDrafts[payment.id] || { decision: "paid" as const, receiptNumber: "", note: "" };
+                  const setDraft = (patch: Partial<typeof draft>) => setPaymentReviewDrafts(old => ({
+                    ...old, [payment.id]: { ...draft, ...patch },
+                  }));
+                  const canSubmit = draft.note.trim().length >= 8 &&
+                    (draft.decision === "failed" || /^[A-Z0-9]{6,20}$/.test(draft.receiptNumber.trim().toUpperCase()));
+                  return <div key={payment.id} className="rounded-2xl border border-amber-200 bg-white p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-slate-900">Order #{payment.orderId} · KES {Number(payment.amount).toLocaleString("en-KE")}</p>
+                        <p className="mt-1 text-xs text-slate-500">{payment.customerName || "Customer"}{payment.customerEmail ? " · " + payment.customerEmail : ""}</p>
+                        <p className="mt-1 text-xs text-slate-500">M-Pesa phone: {payment.phoneNumber} · order status: {String(payment.orderStatus).replaceAll("_"," ")}</p>
+                        <p className="mt-2 text-xs leading-5 text-amber-800">{payment.resultDescription || "Provider result requires manual review."}</p>
+                      </div>
+                      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">Review required</span>
+                    </div>
+                    <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                      <label className="text-xs font-semibold text-slate-600">Resolution
+                        <select value={draft.decision} onChange={event=>setDraft({decision:event.target.value as "paid" | "failed"})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal">
+                          <option value="paid">Confirm paid (verified in Safaricom)</option>
+                          <option value="failed">Confirm payment failed</option>
+                        </select>
+                      </label>
+                      {draft.decision === "paid" && <label className="text-xs font-semibold text-slate-600">Verified M-Pesa receipt number
+                        <input maxLength={20} value={draft.receiptNumber} onChange={event=>setDraft({receiptNumber:event.target.value.toUpperCase()})} placeholder="e.g. QWE1234567" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal"/>
+                      </label>}
+                      <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Reconciliation note (required)
+                        <textarea rows={2} maxLength={500} value={draft.note} onChange={event=>setDraft({note:event.target.value})} placeholder="Record what was checked, who confirmed it and any support reference." className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal"/>
+                      </label>
+                      <button type="button" disabled={!canSubmit || resolvePaymentReview.isPending} onClick={()=>resolvePaymentReview.mutate({id:payment.id,decision:draft.decision,receiptNumber:draft.receiptNumber,note:draft.note})} className="rounded-xl bg-[#23676A] px-4 py-3 text-sm font-bold text-white disabled:opacity-40 sm:col-span-2">
+                        {resolvePaymentReview.isPending ? "Saving reconciliation…" : draft.decision === "paid" ? "Confirm verified payment" : "Mark payment failed"}
+                      </button>
+                    </div>
+                  </div>;
+                })}
+                {!(paymentReviewsQ.data as any)?.reviews?.length && !paymentReviewsQ.isLoading && !paymentReviewsQ.isError && <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
+                  <CheckCircle className="mx-auto text-emerald-600" size={28}/>
+                  <p className="mt-3 font-semibold text-slate-900">No payments awaiting review</p>
+                  <p className="mt-1 text-xs text-slate-500">M-Pesa transactions needing staff verification will appear here.</p>
+                </div>}
+              </div>
+            </div>
+          )}
+
           {activeTab === "team" && staff.role === "owner" && (
             <div>
               <h1 className="mb-2 text-2xl font-bold text-gray-900">Team & access</h1>
