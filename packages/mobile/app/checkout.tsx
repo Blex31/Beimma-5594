@@ -1,343 +1,230 @@
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from "react-native";
+import { useEffect, useState } from "react";
+import { View, Text, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
+import { getCustomerProfile, getCustomerToken } from "../lib/customer-auth";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { ArrowLeft, MapPin, Tag, Clock, CheckCircle } from "lucide-react-native";
+import { ArrowLeft, MapPin, Tag, Clock, CheckCircle, Store, Truck, CalendarDays } from "lucide-react-native";
+import { useMemo } from "react";
 
-const ADDRESSES = [
-  "Westlands, Nairobi",
-  "Kilimani, Nairobi",
-  "Karen, Nairobi",
-  "Lavington, Nairobi",
-  "Parklands, Nairobi",
-];
+const slots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
+const card = { backgroundColor: "white", borderRadius: 16, padding: 15, marginBottom: 14, borderWidth: 1, borderColor: "#edf1ef" } as const;
+const input = { borderWidth: 1, borderColor: "#dbe3e7", borderRadius: 11, paddingHorizontal: 12, paddingVertical: 11, color: "#111827", fontSize: 13, marginTop: 6 } as const;
 
-const TIME_SLOTS = [
-  { label: "Next available delivery slot", value: "asap" },
-  { label: "In 1 hour", value: "1h" },
-  { label: "In 2 hours", value: "2h" },
-  { label: "Tomorrow morning", value: "tomorrow" },
-];
+function nairobiDate(daysFromToday = 0) {
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date()).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + daysFromToday)).toISOString().slice(0, 10);
+}
 
 export default function CheckoutScreen() {
   const router = useRouter();
   const sessionId = getSessionId();
   const queryClient = useQueryClient();
-
-  const [address, setAddress] = useState(ADDRESSES[0]);
-  const [customAddress, setCustomAddress] = useState("");
-  const [showCustom, setShowCustom] = useState(false);
+  const customer = getCustomerProfile();
+  const [fulfilmentType, setFulfilmentType] = useState<"delivery" | "pickup">("delivery");
+  const [selectedAddress, setSelectedAddress] = useState<number | null>(null);
+  const [showNewAddress, setShowNewAddress] = useState(false);
+  const [newStreet, setNewStreet] = useState("");
+  const [newArea, setNewArea] = useState("");
+  const [newTown, setNewTown] = useState("");
+  const [newInstructions, setNewInstructions] = useState("");
+  const [selectedPickupPoint, setSelectedPickupPoint] = useState<number | null>(null);
+  const [pickupDate, setPickupDate] = useState(nairobiDate(1));
+  const [pickupSlot, setPickupSlot] = useState("");
   const [promoCode, setPromoCode] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [promoError, setPromoError] = useState("");
-  const [timeSlot, setTimeSlot] = useState("asap");
 
-  const { data, isLoading } = useQuery({
+  const cartQuery = useQuery({
     queryKey: ["cart", sessionId],
-    queryFn: async () => {
-      const res = await api.cart[":sessionId"].$get({ param: { sessionId } });
-      return res.json();
-    },
+    queryFn: async () => (await api.cart[":sessionId"].$get({ param: { sessionId } })).json() as any,
   });
+  const addressesQuery = useQuery({
+    queryKey: ["saved-addresses"],
+    queryFn: async () => (await api.addresses.$get()).json() as any,
+    enabled: fulfilmentType === "delivery" && !!getCustomerToken(),
+  });
+  const pickupPointsQuery = useQuery({
+    queryKey: ["pickup-points"],
+    queryFn: async () => (await api["pickup-points"].$get()).json() as any,
+    enabled: fulfilmentType === "pickup",
+  });
+  const pickupAvailabilityQuery = useQuery({
+    queryKey: ["pickup-availability", selectedPickupPoint, pickupDate],
+    queryFn: async () => (await api["pickup-points"][":id"].availability.$get({
+      param: { id: String(selectedPickupPoint) }, query: { date: pickupDate },
+    })).json() as any,
+    enabled: fulfilmentType === "pickup" && !!selectedPickupPoint && !!pickupDate,
+  });
+  useEffect(() => {
+    const addresses = addressesQuery.data?.addresses || [];
+    if (selectedAddress === null && addresses.length) {
+      const preferred = addresses.find((address: any) => address.isDefault) || addresses[0];
+      setSelectedAddress(preferred.id);
+    }
+  }, [addressesQuery.data, selectedAddress]);
 
-  const items = (data as any)?.items ?? [];
+  const items = cartQuery.data?.items ?? [];
   const subtotal = items.reduce((sum: number, item: any) => sum + (item.product?.price ?? 0) * item.quantity, 0);
-  const deliveryFee = subtotal >= 1000 ? 0 : 50;
-
+  const deliveryFee = fulfilmentType === "pickup" ? 0 : 50;
   const promoDiscount = appliedPromo
     ? appliedPromo.discountType === "percentage"
       ? Math.round(subtotal * appliedPromo.discountValue / 100)
       : Math.min(appliedPromo.discountValue, subtotal)
     : 0;
-
   const total = subtotal + deliveryFee - promoDiscount;
 
   const applyPromo = useMutation({
     mutationFn: async () => {
-      const res = await api.promos.validate.$post({ json: { code: promoCode, orderTotal: subtotal } });
-      return res.json();
+      const response = await api.promos.validate.$post({ json: { code: promoCode, orderTotal: subtotal } });
+      const payload = await response.json() as any;
+      if (!response.ok || !payload.valid) throw new Error(payload.error || "Invalid promo code.");
+      return payload;
     },
-    onSuccess: (data: any) => {
-      if (data.valid) {
-        setAppliedPromo(data.promo);
-        setPromoError("");
-      } else {
-        setAppliedPromo(null);
-        setPromoError(data.error ?? "Invalid promo code");
-      }
-    },
-    onError: () => setPromoError("Could not validate promo"),
+    onSuccess: (payload: any) => { setAppliedPromo(payload.promo); setPromoError(""); },
+    onError: error => { setAppliedPromo(null); setPromoError((error as Error).message); },
   });
 
   const placeOrder = useMutation({
     mutationFn: async () => {
-      const deliveryAddress = showCustom && customAddress.trim() ? customAddress.trim() : address;
-      const res = await (api.orders as any).$post({
-        json: {
-          sessionId,
-          deliveryAddress,
-          promoCode: appliedPromo ? promoCode : undefined,
-        },
-      });
-      return res.json();
+      if (!customer || !getCustomerToken()) throw new Error("Sign in before placing an order.");
+      let addressId: number | null = null;
+      if (fulfilmentType === "delivery") {
+        if (showNewAddress) {
+          if (!newStreet.trim() || !newTown.trim()) throw new Error("Enter your street or estate and town.");
+          const addressResponse = await api.addresses.$post({ json: {
+            label: "Home", street: newStreet.trim(), area: newArea.trim(),
+            city: newTown.trim(), instructions: newInstructions.trim(), isDefault: true,
+          } as any });
+          const addressPayload = await addressResponse.json() as any;
+          if (!addressResponse.ok) throw new Error(addressPayload.error || "Could not save the delivery address.");
+          addressId = addressPayload.address.id;
+        } else {
+          addressId = selectedAddress;
+        }
+        if (!addressId) throw new Error("Choose a saved address or add a new delivery address.");
+      } else {
+        if (!selectedPickupPoint || !pickupSlot) throw new Error("Choose an active pickup point and available collection slot.");
+      }
+
+      const response = await api.orders.$post({ json: {
+        addressId,
+        fulfilmentType,
+        pickupPointId: fulfilmentType === "pickup" ? selectedPickupPoint : null,
+        pickupDate: fulfilmentType === "pickup" ? pickupDate : null,
+        pickupSlot: fulfilmentType === "pickup" ? pickupSlot : null,
+        paymentMethod: "cash_on_delivery",
+        promoCode: appliedPromo ? promoCode : undefined,
+      } as any });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not place your order.");
+      return payload;
     },
-    onSuccess: (data: any) => {
-      queryClient.invalidateQueries({ queryKey: ["cart", sessionId] });
-      queryClient.invalidateQueries({ queryKey: ["orders", sessionId] });
-      const orderId = data.order?.id ?? data.id;
+    onSuccess: async (payload: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["cart", sessionId] });
+      await queryClient.invalidateQueries({ queryKey: ["orders", sessionId] });
+      await queryClient.invalidateQueries({ queryKey: ["saved-addresses"] });
+      const orderId = payload.order?.id ?? payload.id;
       router.replace(`/track/${orderId}` as any);
     },
-    onError: () => Alert.alert("Error", "Could not place order. Please try again."),
+    onError: error => Alert.alert("Could not place order", (error as Error).message),
   });
 
-  if (isLoading) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" color="#38A3A5" />
-      </SafeAreaView>
-    );
+  if (!customer || !getCustomerToken()) {
+    return <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", justifyContent: "center", padding: 22 }}>
+      <View style={[card, { alignItems: "center", padding: 24 }]}>
+        <Text style={{ fontSize: 34 }}>🛒</Text>
+        <Text style={{ marginTop: 10, color: "#111827", fontSize: 21, fontWeight: "bold" }}>Sign in to checkout</Text>
+        <Text style={{ marginTop: 8, color: "#64748b", fontSize: 13, textAlign: "center", lineHeight: 19 }}>Your order history and saved delivery details are linked to your Beimma account.</Text>
+        <TouchableOpacity onPress={() => router.push("/auth" as any)} style={{ marginTop: 18, backgroundColor: "#23676A", borderRadius: 12, paddingVertical: 13, paddingHorizontal: 24 }}><Text style={{ color: "white", fontWeight: "bold" }}>Sign in / Create account</Text></TouchableOpacity>
+      </View>
+    </SafeAreaView>;
   }
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
-      {/* Header */}
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 12 }}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={{ width: 36, height: 36, backgroundColor: "white", borderRadius: 18, alignItems: "center", justifyContent: "center" }}
-        >
-          <ArrowLeft size={18} color="#111827" />
-        </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: "bold", color: "#111827" }}>Checkout</Text>
-      </View>
+  if (cartQuery.isLoading) return <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" }}><ActivityIndicator size="large" color="#38A3A5"/></SafeAreaView>;
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 200 }} showsVerticalScrollIndicator={false}>
-
-        {/* Delivery address */}
-        <View style={{
-          backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 16,
-          shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
-        }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <MapPin size={18} color="#38A3A5" />
-            <Text style={{ fontSize: 16, fontWeight: "600", color: "#111827" }}>Delivery Address</Text>
-          </View>
-
-          {ADDRESSES.map((addr) => (
-            <TouchableOpacity
-              key={addr}
-              onPress={() => { setAddress(addr); setShowCustom(false); }}
-              style={{
-                flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10,
-                borderBottomWidth: 1, borderBottomColor: "#f3f4f6",
-              }}
-            >
-              <View style={{
-                width: 18, height: 18, borderRadius: 9, borderWidth: 2,
-                borderColor: address === addr && !showCustom ? "#38A3A5" : "#d1d5db",
-                backgroundColor: address === addr && !showCustom ? "#38A3A5" : "white",
-                alignItems: "center", justifyContent: "center",
-              }}>
-                {address === addr && !showCustom && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "white" }} />}
-              </View>
-              <Text style={{ fontSize: 14, color: "#374151", flex: 1 }}>{addr}</Text>
-            </TouchableOpacity>
-          ))}
-
-          <TouchableOpacity
-            onPress={() => setShowCustom(!showCustom)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 }}
-          >
-            <View style={{
-              width: 18, height: 18, borderRadius: 9, borderWidth: 2,
-              borderColor: showCustom ? "#38A3A5" : "#d1d5db",
-              backgroundColor: showCustom ? "#38A3A5" : "white",
-              alignItems: "center", justifyContent: "center",
-            }}>
-              {showCustom && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "white" }} />}
-            </View>
-            <Text style={{ fontSize: 14, color: "#374151" }}>Custom address...</Text>
+  return <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+    <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, gap: 12 }}>
+      <TouchableOpacity onPress={() => router.back()} style={{ width: 36, height: 36, backgroundColor: "white", borderRadius: 18, alignItems: "center", justifyContent: "center" }}><ArrowLeft size={18} color="#111827"/></TouchableOpacity>
+      <Text style={{ fontSize: 20, fontWeight: "bold", color: "#111827" }}>Checkout</Text>
+    </View>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 180 }}>
+      <View style={card}>
+        <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827", marginBottom: 12 }}>How would you like to receive your groceries?</Text>
+        <View style={{ flexDirection: "row", gap: 9 }}>
+          <TouchableOpacity onPress={() => { setFulfilmentType("delivery"); setPickupSlot(""); }} style={{ flex: 1, borderWidth: 1, borderColor: fulfilmentType === "delivery" ? "#38A3A5" : "#e5e7eb", backgroundColor: fulfilmentType === "delivery" ? "#E6F2EF" : "white", borderRadius: 12, padding: 12 }}>
+            <Truck size={18} color="#23676A"/><Text style={{ marginTop: 6, fontWeight: "bold", color: "#111827" }}>Home delivery</Text><Text style={{ marginTop: 3, fontSize: 10, color: "#64748b" }}>To your saved address</Text>
           </TouchableOpacity>
-
-          {showCustom && (
-            <TextInput
-              style={{
-                borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 10,
-                paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: "#111827", marginTop: 6,
-              }}
-              placeholder="Enter full delivery address"
-              placeholderTextColor="#9ca3af"
-              value={customAddress}
-              onChangeText={setCustomAddress}
-              multiline
-            />
-          )}
+          <TouchableOpacity onPress={() => { setFulfilmentType("pickup"); setShowNewAddress(false); }} style={{ flex: 1, borderWidth: 1, borderColor: fulfilmentType === "pickup" ? "#38A3A5" : "#e5e7eb", backgroundColor: fulfilmentType === "pickup" ? "#E6F2EF" : "white", borderRadius: 12, padding: 12 }}>
+            <Store size={18} color="#23676A"/><Text style={{ marginTop: 6, fontWeight: "bold", color: "#111827" }}>Local pickup</Text><Text style={{ marginTop: 3, fontSize: 10, color: "#64748b" }}>Collect from a Beimma point</Text>
+          </TouchableOpacity>
         </View>
-
-        {/* Delivery time */}
-        <View style={{
-          backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 16,
-          shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
-        }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <Clock size={18} color="#38A3A5" />
-            <Text style={{ fontSize: 16, fontWeight: "600", color: "#111827" }}>Delivery Time</Text>
-          </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {TIME_SLOTS.map((slot) => (
-              <TouchableOpacity
-                key={slot.value}
-                onPress={() => setTimeSlot(slot.value)}
-                style={{
-                  paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-                  backgroundColor: timeSlot === slot.value ? "#38A3A5" : "#f3f4f6",
-                  borderWidth: 1,
-                  borderColor: timeSlot === slot.value ? "#38A3A5" : "#e5e7eb",
-                }}
-              >
-                <Text style={{
-                  fontSize: 13, fontWeight: "500",
-                  color: timeSlot === slot.value ? "white" : "#374151",
-                }}>{slot.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Promo code */}
-        <View style={{
-          backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 16,
-          shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
-        }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <Tag size={18} color="#38A3A5" />
-            <Text style={{ fontSize: 16, fontWeight: "600", color: "#111827" }}>Promo Code</Text>
-          </View>
-          {appliedPromo ? (
-            <View style={{
-              flexDirection: "row", alignItems: "center", gap: 10,
-              backgroundColor: "#f0fdf4", borderRadius: 10, padding: 12,
-            }}>
-              <CheckCircle size={18} color="#38A3A5" />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: "#38A3A5" }}>{promoCode} applied!</Text>
-                <Text style={{ fontSize: 12, color: "#6b7280" }}>
-                  Saving KES {promoDiscount}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => { setAppliedPromo(null); setPromoCode(""); }}>
-                <Text style={{ fontSize: 13, color: "#dc2626" }}>Remove</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <TextInput
-                  style={{
-                    flex: 1, borderWidth: 1, borderColor: promoError ? "#ef4444" : "#e5e7eb",
-                    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10,
-                    fontSize: 14, color: "#111827", fontFamily: "monospace",
-                    textTransform: "uppercase",
-                  }}
-                  placeholder="Enter code"
-                  placeholderTextColor="#9ca3af"
-                  value={promoCode}
-                  onChangeText={(t) => { setPromoCode(t.toUpperCase()); setPromoError(""); }}
-                  autoCapitalize="characters"
-                />
-                <TouchableOpacity
-                  onPress={() => applyPromo.mutate()}
-                  disabled={!promoCode.trim() || applyPromo.isPending}
-                  style={{
-                    backgroundColor: promoCode.trim() ? "#38A3A5" : "#e5e7eb",
-                    borderRadius: 10, paddingHorizontal: 16, alignItems: "center", justifyContent: "center",
-                  }}
-                >
-                  <Text style={{ color: promoCode.trim() ? "white" : "#9ca3af", fontWeight: "600" }}>
-                    {applyPromo.isPending ? "..." : "Apply"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              {promoError ? (
-                <Text style={{ fontSize: 12, color: "#dc2626", marginTop: 6 }}>{promoError}</Text>
-              ) : null}
-            </>
-          )}
-        </View>
-
-        {/* Order summary */}
-        <View style={{
-          backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 16,
-          shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
-        }}>
-          <Text style={{ fontSize: 16, fontWeight: "600", color: "#111827", marginBottom: 14 }}>Order Summary</Text>
-          {items.slice(0, 4).map((item: any) => (
-            <View key={item.id} style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
-              <Text style={{ fontSize: 13, color: "#374151", flex: 1 }} numberOfLines={1}>
-                {item.quantity}x {item.product?.name}
-              </Text>
-              <Text style={{ fontSize: 13, color: "#374151" }}>KES {(item.product?.price * item.quantity).toFixed(0)}</Text>
-            </View>
-          ))}
-          {items.length > 4 && (
-            <Text style={{ fontSize: 12, color: "#9ca3af", marginBottom: 8 }}>+{items.length - 4} more items</Text>
-          )}
-          <View style={{ height: 1, backgroundColor: "#f3f4f6", marginVertical: 10 }} />
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-            <Text style={{ fontSize: 13, color: "#6b7280" }}>Subtotal</Text>
-            <Text style={{ fontSize: 13, color: "#374151" }}>KES {subtotal}</Text>
-          </View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-            <Text style={{ fontSize: 13, color: "#6b7280" }}>Delivery</Text>
-            <Text style={{ fontSize: 13, color: deliveryFee === 0 ? "#38A3A5" : "#374151" }}>
-              {deliveryFee === 0 ? "FREE" : `KES ${deliveryFee}`}
-            </Text>
-          </View>
-          {promoDiscount > 0 && (
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-              <Text style={{ fontSize: 13, color: "#38A3A5" }}>Promo discount</Text>
-              <Text style={{ fontSize: 13, color: "#38A3A5" }}>-KES {promoDiscount}</Text>
-            </View>
-          )}
-          <View style={{ height: 1, backgroundColor: "#f3f4f6", marginVertical: 10 }} />
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Total</Text>
-            <Text style={{ fontSize: 16, fontWeight: "bold", color: "#38A3A5" }}>KES {total}</Text>
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* Place order */}
-      <View style={{
-        position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: "white",
-        padding: 16, borderTopWidth: 1, borderTopColor: "#f3f4f6",
-        shadowColor: "#000", shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 8,
-      }}>
-        <TouchableOpacity
-          onPress={() => {
-            if (items.length === 0) {
-              Alert.alert("Empty Cart", "Add items to your cart first.");
-              return;
-            }
-            placeOrder.mutate();
-          }}
-          disabled={placeOrder.isPending || items.length === 0}
-          style={{
-            backgroundColor: items.length === 0 ? "#d1d5db" : "#38A3A5",
-            borderRadius: 14, paddingVertical: 16, alignItems: "center",
-          }}
-        >
-          {placeOrder.isPending ? (
-            <ActivityIndicator color="white" />
-          ) : (
-            <Text style={{ color: "white", fontWeight: "bold", fontSize: 16 }}>
-              Place Order · KES {total}
-            </Text>
-          )}
-        </TouchableOpacity>
       </View>
-    </SafeAreaView>
-  );
+
+      {fulfilmentType === "delivery" ? <View style={card}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}><MapPin size={18} color="#38A3A5"/><Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Delivery address</Text></View>
+        {addressesQuery.isLoading ? <ActivityIndicator color="#38A3A5"/> : (addressesQuery.data?.addresses || []).map((address: any) => <TouchableOpacity key={address.id} onPress={() => { setSelectedAddress(address.id); setShowNewAddress(false); }} style={{ borderWidth: 1, borderColor: selectedAddress === address.id && !showNewAddress ? "#38A3A5" : "#e5e7eb", borderRadius: 12, padding: 12, marginBottom: 8, backgroundColor: selectedAddress === address.id && !showNewAddress ? "#F7FBF9" : "white" }}>
+          <Text style={{ color: "#111827", fontWeight: "bold", fontSize: 13 }}>{address.label || "Saved address"} {address.isDefault ? "· Default" : ""}</Text>
+          <Text style={{ marginTop: 3, color: "#64748b", fontSize: 11 }}>{[address.street,address.area,address.city].filter(Boolean).join(", ")}</Text>
+        </TouchableOpacity>)}
+        <TouchableOpacity onPress={() => { setShowNewAddress(true); setSelectedAddress(null); }} style={{ paddingVertical: 10 }}><Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 12 }}>+ Add a new address</Text></TouchableOpacity>
+        {showNewAddress && <View style={{ marginTop: 4 }}>
+          <Text style={{ fontSize: 11, color: "#475569", fontWeight: "600" }}>Street / estate / building</Text><TextInput value={newStreet} onChangeText={setNewStreet} placeholder="e.g. Acacia estate, Block B" style={input}/>
+          <Text style={{ marginTop: 9, fontSize: 11, color: "#475569", fontWeight: "600" }}>Area / landmark (optional)</Text><TextInput value={newArea} onChangeText={setNewArea} placeholder="e.g. Near the shopping centre" style={input}/>
+          <Text style={{ marginTop: 9, fontSize: 11, color: "#475569", fontWeight: "600" }}>Town / city</Text><TextInput value={newTown} onChangeText={setNewTown} placeholder="e.g. Kitengela" style={input}/>
+          <Text style={{ marginTop: 9, fontSize: 11, color: "#475569", fontWeight: "600" }}>Delivery instructions (optional)</Text><TextInput value={newInstructions} onChangeText={setNewInstructions} placeholder="Gate, floor or directions" style={input}/>
+        </View>}
+        {!showNewAddress && !(addressesQuery.data?.addresses || []).length && <Text style={{ fontSize: 11, color: "#b45309" }}>Add your delivery address to continue.</Text>}
+      </View> : <View style={card}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}><Store size={18} color="#38A3A5"/><Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Choose a pickup point</Text></View>
+        {pickupPointsQuery.isLoading ? <ActivityIndicator color="#38A3A5"/> : (pickupPointsQuery.data?.pickupPoints || []).map((point: any) => <TouchableOpacity key={point.id} onPress={() => { setSelectedPickupPoint(point.id); setPickupSlot(""); }} style={{ borderWidth: 1, borderColor: selectedPickupPoint === point.id ? "#38A3A5" : "#e5e7eb", borderRadius: 12, padding: 12, marginBottom: 8, backgroundColor: selectedPickupPoint === point.id ? "#F7FBF9" : "white" }}>
+          <Text style={{ color: "#111827", fontWeight: "bold", fontSize: 13 }}>{point.name}</Text>
+          <Text style={{ marginTop: 3, color: "#64748b", fontSize: 11 }}>{[point.address,point.area,point.town,point.county].filter(Boolean).join(", ")}</Text>
+          {point.instructions ? <Text style={{ marginTop: 3, color: "#64748b", fontSize: 10 }}>{point.instructions}</Text> : null}
+        </TouchableOpacity>)}
+        {!(pickupPointsQuery.data?.pickupPoints || []).length && !pickupPointsQuery.isLoading && <Text style={{ fontSize: 11, color: "#b45309" }}>No active pickup points have been configured yet.</Text>}
+        {selectedPickupPoint && <View style={{ marginTop: 6 }}>
+          <Text style={{ color: "#475569", fontSize: 11, fontWeight: "600" }}>Collection date</Text>
+          <TextInput value={pickupDate} onChangeText={value=>{setPickupDate(value);setPickupSlot("");}} placeholder="YYYY-MM-DD" style={input}/>
+          <Text style={{ marginTop: 10, color: "#475569", fontSize: 11, fontWeight: "600" }}>Available collection slots</Text>
+          {pickupAvailabilityQuery.isLoading ? <ActivityIndicator color="#38A3A5" style={{ marginTop: 10 }}/> : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+            {(pickupAvailabilityQuery.data?.slots || []).map((slot: any) => <TouchableOpacity key={slot.slot} disabled={!slot.available} onPress={()=>setPickupSlot(slot.slot)} style={{ width: "48%", padding: 10, borderRadius: 11, borderWidth: 1, borderColor: pickupSlot === slot.slot ? "#23676A" : "#e5e7eb", backgroundColor: pickupSlot === slot.slot ? "#E6F2EF" : "white", opacity: slot.available ? 1 : 0.4 }}>
+              <Text style={{ color: "#111827", fontSize: 11, fontWeight: "bold" }}>{slot.slot}</Text><Text style={{ marginTop: 3, color: "#64748b", fontSize: 10 }}>{slot.remaining} spaces left</Text>
+            </TouchableOpacity>)}
+          </View>}
+          {pickupAvailabilityQuery.isError && <Text style={{ marginTop: 8, fontSize: 11, color: "#b91c1c" }}>Could not check collection availability. Try again.</Text>}
+        </View>}
+      </View>}
+
+      <View style={card}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}><Tag size={18} color="#38A3A5"/><Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Promo code</Text></View>
+        {appliedPromo ? <View style={{ flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "#f0fdf4", borderRadius: 10, padding: 12 }}>
+          <CheckCircle size={17} color="#38A3A5"/><View style={{ flex: 1 }}><Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 13 }}>{promoCode} applied</Text><Text style={{ color: "#64748b", fontSize: 11 }}>Saving KES {promoDiscount}</Text></View>
+          <TouchableOpacity onPress={() => { setAppliedPromo(null); setPromoCode(""); }}><Text style={{ color: "#dc2626", fontSize: 12 }}>Remove</Text></TouchableOpacity>
+        </View> : <View style={{ flexDirection: "row", gap: 8 }}>
+          <TextInput value={promoCode} onChangeText={value=>{setPromoCode(value.toUpperCase());setPromoError("");}} autoCapitalize="characters" placeholder="Enter code" style={[input,{flex:1,marginTop:0}]}/>
+          <TouchableOpacity disabled={!promoCode.trim() || applyPromo.isPending} onPress={()=>applyPromo.mutate()} style={{ backgroundColor: "#23676A", borderRadius: 10, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "white", fontWeight: "bold", fontSize: 12 }}>{applyPromo.isPending?"…":"Apply"}</Text></TouchableOpacity>
+        </View>}
+        {!!promoError && <Text style={{ marginTop: 7, color: "#b91c1c", fontSize: 11 }}>{promoError}</Text>}
+      </View>
+
+      <View style={card}>
+        <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827", marginBottom: 12 }}>Order summary</Text>
+        {items.slice(0, 5).map((item: any) => <View key={item.id} style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8, gap: 10 }}><Text numberOfLines={1} style={{ color: "#475569", fontSize: 12, flex: 1 }}>{item.quantity} × {item.product?.name}</Text><Text style={{ color: "#111827", fontSize: 12 }}>KES {((item.product?.price || 0) * item.quantity).toFixed(0)}</Text></View>)}
+        <View style={{ height: 1, backgroundColor: "#edf1ef", marginVertical: 8 }}/>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}><Text style={{ color: "#64748b", fontSize: 12 }}>Subtotal</Text><Text style={{ color: "#111827", fontSize: 12 }}>KES {subtotal.toFixed(0)}</Text></View>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}><Text style={{ color: "#64748b", fontSize: 12 }}>{fulfilmentType === "pickup" ? "Collection" : "Delivery"}</Text><Text style={{ color: "#111827", fontSize: 12 }}>{deliveryFee === 0 ? "FREE" : "KES " + deliveryFee}</Text></View>
+        {promoDiscount > 0 && <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}><Text style={{ color: "#047857", fontSize: 12 }}>Promo discount</Text><Text style={{ color: "#047857", fontSize: 12 }}>-KES {promoDiscount}</Text></View>}
+        <View style={{ height: 1, backgroundColor: "#edf1ef", marginVertical: 8 }}/>
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={{ fontWeight: "bold", color: "#111827" }}>Estimated total</Text><Text style={{ fontWeight: "bold", color: "#23676A" }}>KES {total.toFixed(0)}</Text></View>
+        <Text style={{ marginTop: 8, color: "#64748b", fontSize: 10 }}>Cash on delivery is enabled. M-Pesa will appear when Daraja is configured and tested.</Text>
+      </View>
+    </ScrollView>
+    <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: "white", padding: 15, borderTopWidth: 1, borderTopColor: "#edf1ef" }}>
+      <TouchableOpacity onPress={()=>placeOrder.mutate()} disabled={placeOrder.isPending || items.length===0 || (fulfilmentType==="pickup" && (!selectedPickupPoint || !pickupSlot)) || (fulfilmentType==="delivery" && (!showNewAddress && !selectedAddress))} style={{ backgroundColor: "#23676A", borderRadius: 14, paddingVertical: 15, alignItems: "center", opacity: items.length===0?0.5:1 }}>
+        {placeOrder.isPending ? <ActivityIndicator color="white"/> : <Text style={{ color: "white", fontWeight: "bold", fontSize: 15 }}>Place order · KES {total.toFixed(0)}</Text>}
+      </TouchableOpacity>
+    </View>
+  </SafeAreaView>;
 }
