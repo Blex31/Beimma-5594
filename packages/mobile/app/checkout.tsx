@@ -34,7 +34,13 @@ export default function CheckoutScreen() {
   const [promoCode, setPromoCode] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [promoError, setPromoError] = useState("");
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"cash_on_delivery" | "mpesa">("cash_on_delivery");
+  const [mpesaPhone, setMpesaPhone] = useState(customer?.phone || "");
 
+  const mpesaConfigQuery = useQuery({
+    queryKey: ["mpesa-config"],
+    queryFn: async () => (await api.payments.mpesa.config.$get()).json() as any,
+  });
   const cartQuery = useQuery({
     queryKey: ["cart", sessionId],
     queryFn: async () => (await api.cart[":sessionId"].$get({ param: { sessionId } })).json() as any,
@@ -72,7 +78,7 @@ export default function CheckoutScreen() {
       ? Math.round(subtotal * appliedPromo.discountValue / 100)
       : Math.min(appliedPromo.discountValue, subtotal)
     : 0;
-  const total = subtotal + deliveryFee - promoDiscount;
+  const total = Math.round(subtotal + deliveryFee - promoDiscount);
 
   const applyPromo = useMutation({
     mutationFn: async () => {
@@ -126,6 +132,29 @@ export default function CheckoutScreen() {
       await queryClient.invalidateQueries({ queryKey: ["orders", sessionId] });
       await queryClient.invalidateQueries({ queryKey: ["saved-addresses"] });
       const orderId = payload.order?.id ?? payload.id;
+      if (selectedPaymentMethod === "mpesa") {
+        try {
+          const response = await api.payments.mpesa["stk-push"].$post({
+            json: { orderId, phoneNumber: mpesaPhone } as any,
+          });
+          const paymentPayload = await response.json() as any;
+          if (!response.ok) {
+            Alert.alert("Order created", (paymentPayload.error || "M-Pesa could not start.") + " Your order remains available for cash on delivery.", [
+              { text: "View order", onPress: () => router.replace(`/track/${orderId}` as any) },
+            ]);
+            return;
+          }
+          Alert.alert("M-Pesa prompt sent", "Enter your M-Pesa PIN on your phone. Beimma will mark the order paid after Safaricom confirms it.", [
+            { text: "View order", onPress: () => router.replace(`/track/${orderId}` as any) },
+          ]);
+          return;
+        } catch {
+          Alert.alert("Order created", "Beimma could not contact M-Pesa. Your order remains available for cash on delivery.", [
+            { text: "View order", onPress: () => router.replace(`/track/${orderId}` as any) },
+          ]);
+          return;
+        }
+      }
       router.replace(`/track/${orderId}` as any);
     },
     onError: error => Alert.alert("Could not place order", (error as Error).message),
@@ -198,6 +227,25 @@ export default function CheckoutScreen() {
       </View>}
 
       <View style={card}>
+        <Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827", marginBottom: 12 }}>Payment method</Text>
+        <View style={{ flexDirection: "row", gap: 9 }}>
+          <TouchableOpacity onPress={() => setSelectedPaymentMethod("cash_on_delivery")} style={{ flex: 1, borderWidth: 1, borderColor: selectedPaymentMethod === "cash_on_delivery" ? "#38A3A5" : "#e5e7eb", backgroundColor: selectedPaymentMethod === "cash_on_delivery" ? "#E6F2EF" : "white", borderRadius: 12, padding: 12 }}>
+            <Text style={{ fontWeight: "bold", fontSize: 12, color: "#111827" }}>Cash on delivery</Text>
+            <Text style={{ marginTop: 4, fontSize: 10, color: "#64748b" }}>Pay when your groceries arrive or at collection.</Text>
+          </TouchableOpacity>
+          <TouchableOpacity disabled={!mpesaConfigQuery.data?.available} onPress={() => setSelectedPaymentMethod("mpesa")} style={{ flex: 1, borderWidth: 1, borderColor: selectedPaymentMethod === "mpesa" ? "#38A3A5" : "#e5e7eb", backgroundColor: selectedPaymentMethod === "mpesa" ? "#E6F2EF" : "white", borderRadius: 12, padding: 12, opacity: mpesaConfigQuery.data?.available ? 1 : 0.45 }}>
+            <Text style={{ fontWeight: "bold", fontSize: 12, color: "#111827" }}>M-Pesa</Text>
+            <Text style={{ marginTop: 4, fontSize: 10, color: "#64748b" }}>{mpesaConfigQuery.isLoading ? "Checking availability…" : mpesaConfigQuery.data?.available ? "Send an STK Push to your phone." : "Not configured yet."}</Text>
+          </TouchableOpacity>
+        </View>
+        {selectedPaymentMethod === "mpesa" && <View style={{ marginTop: 12 }}>
+          <Text style={{ fontSize: 11, color: "#475569", fontWeight: "600" }}>M-Pesa phone number</Text>
+          <TextInput value={mpesaPhone} onChangeText={setMpesaPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="e.g. 0712 345 678" style={input}/>
+          <Text style={{ marginTop: 6, fontSize: 10, color: "#64748b" }}>The order is marked paid only after Safaricom confirms the payment and receipt.</Text>
+        </View>}
+      </View>
+
+      <View style={card}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}><Tag size={18} color="#38A3A5"/><Text style={{ fontSize: 16, fontWeight: "bold", color: "#111827" }}>Promo code</Text></View>
         {appliedPromo ? <View style={{ flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "#f0fdf4", borderRadius: 10, padding: 12 }}>
           <CheckCircle size={17} color="#38A3A5"/><View style={{ flex: 1 }}><Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 13 }}>{promoCode} applied</Text><Text style={{ color: "#64748b", fontSize: 11 }}>Saving KES {promoDiscount}</Text></View>
@@ -218,12 +266,12 @@ export default function CheckoutScreen() {
         {promoDiscount > 0 && <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}><Text style={{ color: "#047857", fontSize: 12 }}>Promo discount</Text><Text style={{ color: "#047857", fontSize: 12 }}>-KES {promoDiscount}</Text></View>}
         <View style={{ height: 1, backgroundColor: "#edf1ef", marginVertical: 8 }}/>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={{ fontWeight: "bold", color: "#111827" }}>Estimated total</Text><Text style={{ fontWeight: "bold", color: "#23676A" }}>KES {total.toFixed(0)}</Text></View>
-        <Text style={{ marginTop: 8, color: "#64748b", fontSize: 10 }}>Cash on delivery is enabled. M-Pesa will appear when Daraja is configured and tested.</Text>
+        <Text style={{ marginTop: 8, color: "#64748b", fontSize: 10 }}>{selectedPaymentMethod === "mpesa" ? "M-Pesa payable amount is rounded to the nearest whole KES." : "Cash on delivery is available."}</Text>
       </View>
     </ScrollView>
     <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: "white", padding: 15, borderTopWidth: 1, borderTopColor: "#edf1ef" }}>
-      <TouchableOpacity onPress={()=>placeOrder.mutate()} disabled={placeOrder.isPending || items.length===0 || (fulfilmentType==="pickup" && (!selectedPickupPoint || !pickupSlot)) || (fulfilmentType==="delivery" && (!showNewAddress && !selectedAddress))} style={{ backgroundColor: "#23676A", borderRadius: 14, paddingVertical: 15, alignItems: "center", opacity: items.length===0?0.5:1 }}>
-        {placeOrder.isPending ? <ActivityIndicator color="white"/> : <Text style={{ color: "white", fontWeight: "bold", fontSize: 15 }}>Place order · KES {total.toFixed(0)}</Text>}
+      <TouchableOpacity onPress={()=>placeOrder.mutate()} disabled={placeOrder.isPending || items.length===0 || (fulfilmentType==="pickup" && (!selectedPickupPoint || !pickupSlot)) || (fulfilmentType==="delivery" && (!showNewAddress && !selectedAddress)) || (selectedPaymentMethod==="mpesa" && (!mpesaConfigQuery.data?.available || mpesaPhone.replace(/\\D/g,"").length<9))} style={{ backgroundColor: "#23676A", borderRadius: 14, paddingVertical: 15, alignItems: "center", opacity: items.length===0?0.5:1 }}>
+        {placeOrder.isPending ? <ActivityIndicator color="white"/> : <Text style={{ color: "white", fontWeight: "bold", fontSize: 15 }}>{selectedPaymentMethod === "mpesa" ? "Place order & request M-Pesa" : "Place order"} · KES {total.toFixed(0)}</Text>}
       </TouchableOpacity>
     </View>
   </SafeAreaView>;
