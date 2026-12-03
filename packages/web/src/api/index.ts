@@ -13,6 +13,7 @@ import { wishlist } from './routes/wishlist';
 import { reviews } from './routes/reviews';
 import { business } from './routes/business';
 import { auth } from './auth';
+import { staffAuth, ensureInitialStaffAccount } from './staff-auth';
 import { mealPlanner } from './routes/meal-planner';
 import { pickupPoints } from './routes/pickup-points';
 import { seed, ensureDefaultCategories } from './routes/seed';
@@ -23,6 +24,7 @@ let initPromise: Promise<void> | null = null;
 
 async function initializeDatabase() {
   await ensureTables();
+  await ensureInitialStaffAccount();
   const cats = await db.select().from(schema.categories).limit(1);
   if (cats.length === 0) {
     // Create category scaffolding only. Never populate a real deployment with sample
@@ -60,6 +62,7 @@ const app = new Hono()
   .route('/reviews', reviews)
   .route('/business', business)
   .route('/auth', auth)
+  .route('/staff-auth', staffAuth)
   .route('/meal-planner', mealPlanner)
   .route('/pickup-points', pickupPoints)
   .route('/seed', seed);

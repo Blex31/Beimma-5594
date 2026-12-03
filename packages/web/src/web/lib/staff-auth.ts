@@ -1,4 +1,4 @@
-const TOKEN_KEY = "beimma_staff_api_token";
+const TOKEN_KEY = "beimma_staff_session_token";
 
 export function getStaffToken(): string {
   if (typeof window === "undefined") return "";
