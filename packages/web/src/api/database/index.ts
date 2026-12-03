@@ -223,26 +223,6 @@ export async function ensureTables() {
     await client.execute(sql);
   }
 
-  // Index and enforce collection-slot capacity at the database boundary. The route
-  // performs a friendly pre-check; this trigger is the final guard for concurrent orders.
-  await client.execute(`CREATE INDEX IF NOT EXISTS orders_pickup_capacity_idx
-    ON orders (pickup_point_id, pickup_date, pickup_slot, status)`);
-  await client.execute(`CREATE TRIGGER IF NOT EXISTS orders_pickup_capacity_guard
-    BEFORE INSERT ON orders
-    WHEN NEW.fulfilment_type = 'pickup'
-      AND (
-        SELECT COUNT(*) FROM orders
-        WHERE pickup_point_id = NEW.pickup_point_id
-          AND pickup_date = NEW.pickup_date
-          AND pickup_slot = NEW.pickup_slot
-          AND status <> 'cancelled'
-      ) >= (
-        SELECT capacity_per_slot FROM pickup_points WHERE id = NEW.pickup_point_id
-      )
-    BEGIN
-      SELECT RAISE(ABORT, 'PICKUP_SLOT_FULL');
-    END`);
-
   // Upgrade organisation accounts with review metadata and a separate trade-pricing entitlement.
   const accountInfo = await client.execute("PRAGMA table_info(customer_accounts)");
   const accountColumns = new Set(accountInfo.rows.map((row) => String(row.name)));
@@ -283,6 +263,26 @@ export async function ensureTables() {
   for (const [name, definition] of orderAdditions) {
     if (!orderColumns.has(name)) await client.execute("ALTER TABLE orders ADD COLUMN " + name + " " + definition);
   }
+
+  // Index and enforce collection-slot capacity only after legacy order tables have
+  // gained the new fulfilment columns. The trigger is the final guard for concurrent orders.
+  await client.execute(`CREATE INDEX IF NOT EXISTS orders_pickup_capacity_idx
+    ON orders (pickup_point_id, pickup_date, pickup_slot, status)`);
+  await client.execute(`CREATE TRIGGER IF NOT EXISTS orders_pickup_capacity_guard
+    BEFORE INSERT ON orders
+    WHEN NEW.fulfilment_type = 'pickup'
+      AND (
+        SELECT COUNT(*) FROM orders
+        WHERE pickup_point_id = NEW.pickup_point_id
+          AND pickup_date = NEW.pickup_date
+          AND pickup_slot = NEW.pickup_slot
+          AND status <> 'cancelled'
+      ) >= (
+        SELECT capacity_per_slot FROM pickup_points WHERE id = NEW.pickup_point_id
+      )
+    BEGIN
+      SELECT RAISE(ABORT, 'PICKUP_SLOT_FULL');
+    END`);
 
   // Extend legacy Mama Mboga records as market-trader organisations.
   await client.execute("UPDATE customer_accounts SET account_type = 'individual' WHERE account_type = 'retail'");
