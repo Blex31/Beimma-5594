@@ -2,10 +2,20 @@ import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
+import { ActivityIndicator, View } from "react-native";
+import { useEffect, useState } from "react";
+import { hydrateCustomerSession } from "../lib/customer-auth";
 
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
+  const [sessionReady, setSessionReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    hydrateCustomerSession().finally(() => { if (active) setSessionReady(true); });
+    return () => { active = false; };
+  }, []);
+  if (!sessionReady) return <View style={{ flex: 1, backgroundColor: "#F7FAF8", alignItems: "center", justifyContent: "center" }}><ActivityIndicator color="#23676A" /></View>;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
