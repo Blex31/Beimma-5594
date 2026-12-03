@@ -121,7 +121,7 @@ function getIngredientMatches(
       deduped.length ? "out_of_stock" : nameMatches.length ? "unit_mismatch" : "not_listed",
   };
 }
-async function callGemini(prompt: string, outputSchema: z.ZodTypeAny) {
+async function callGemini<T>(prompt: string, outputSchema: z.ZodType<T>): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("AI_NOT_CONFIGURED");
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
@@ -196,7 +196,7 @@ export const aiCooking = new Hono()
       "Use realistic household portions; avoid medical or nutrition promises. Keep instructions clear and safe.",
       "Output keys: recipes. Each recipe has name, summary, prepMinutes, difficulty (Easy, Moderate, Advanced), ingredients [{name,quantity,unit}], instructions [string].",
       "Customer basket: " + JSON.stringify(cart),
-    ].join("\\n");
+    ].join("\n");
     try {
       const generated = await callGemini(prompt, recipeSuggestionsSchema);
       const wholesaleEnabled = await customerPricing(auth.customer.id);
@@ -234,7 +234,7 @@ export const aiCooking = new Hono()
         "Optional budget guide in KES: " + (input.budgetKes ? String(input.budgetKes) : "Not specified") + ". Do not invent exact prices or guarantee the budget will be met.",
         "Return shoppingList with 1 to 100 entries. Each entry has itemName, numeric quantity, unit (kg, g, litre, ml, bunch, piece, pack), and category from Fresh Vegetables, Fruits, Herbs, Dairy & Eggs, Pantry Staples, Spices, Proteins, Grains & Pasta, Other Cooking Essentials.",
         "Return suggestedMeals as a short list and budgetNote as a short caveat about estimates. Do not make medical or allergen-free guarantees.",
-      ].join("\\n"), shoppingListSchema);
+      ].join("\n"), shoppingListSchema);
       const wholesaleEnabled = await customerPricing(auth.customer.id);
       const shoppingList = generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => ({
         ...item, ...getIngredientMatches(item, products, wholesaleEnabled),
@@ -271,7 +271,7 @@ export const aiCooking = new Hono()
         "Budget guide in KES: " + (input.budgetKes ? String(input.budgetKes) : "Not specified"),
         "Never invent recipe IDs. Avoid repeated meals where possible. Do not make medical or allergen-free guarantees.",
         "Available recipes: " + JSON.stringify(recipeList),
-      ].join("\\n"), weekPlanSchema);
+      ].join("\n"), weekPlanSchema);
       const allowed = new Set(KENYAN_RECIPES.map((recipe) => recipe.id));
       for (const day of Object.values(generated.plan)) {
         for (const slot of [day.lunch, day.dinner]) {
