@@ -193,7 +193,9 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
 
   const TABS = [
     { key: "overview", label: "Overview", icon: <TrendingUp size={16} /> },
-    { key: "orders", label: "Orders", icon: <ShoppingBag size={16} /> },
+    ...(staff.role === "owner" || staff.role === "admin" || staff.role === "fulfilment"
+      ? [{ key: "orders", label: "Orders", icon: <ShoppingBag size={16} /> }]
+      : []),
     ...(staff.role === "owner" || staff.role === "admin" || staff.role === "viewer"
       ? [{ key: "products", label: "Products", icon: <Package size={16} /> }]
       : []),
