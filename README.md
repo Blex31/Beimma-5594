@@ -23,6 +23,7 @@ Registration captures the organisation category, legal form, location and an opt
 
 Business approval and wholesale pricing are separate decisions:
 - New organisation accounts start pending review.
+- Staff must verify any registration/licence identifiers the organisation submitted before approving it.
 - Staff must approve the organisation before it is eligible for trade pricing.
 - Staff must separately enable wholesale pricing.
 - Eligible product, cart and order prices are calculated on the server. Customer responses do not expose the internal wholesale-price field.

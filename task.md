@@ -21,6 +21,8 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Existing Mama Mboga records migrate to market-trader organisations.
 - [x] External business identifiers stored separately from Beimma's ID.
 - [x] Organisation owner membership record created.
+- [x] Staff can mark submitted BRS/KRA/TRA/institutional identifiers verified or rejected.
+- [x] Organisations with submitted identifiers cannot be approved until each submitted identifier is verified.
 - [x] Organisation approval workflow in staff dashboard.
 - [x] Wholesale access is a separate staff-controlled entitlement.
 - [x] Server applies trade pricing only to approved organisations whose wholesale entitlement is enabled.
