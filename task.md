@@ -76,19 +76,19 @@ Beimma is a Kenya-focused household and business grocery e-commerce platform wit
 - [ ] Allow customers to mark pantry items they already have.
 - [ ] Review recipes, portion assumptions and household preferences with Beimma.
 
-### AI cooking and shopping assistant — not yet implemented
-- [ ] Restore the legacy **recipe suggestions from cart** experience: recommend 1–3 recipes from the authenticated customer's actual cart; distinguish ingredients already in the basket, additional catalogue items and items not listed.
-- [ ] Restore the legacy **smart shopping list and meal suggestor**: generate meal ideas and a grouped grocery list for 1–30 days, with servings, preferences, optional budget in KES and pantry items.
-- [ ] Add **Suggest my week** to the existing seven-day planner; AI suggestions must be reviewed and edited by the customer before saving.
-- [ ] Implement Gemini calls only on the server through authenticated Hono API endpoints; keep the API key out of web/mobile bundles and public environment variables.
-- [ ] Validate AI responses with schemas and rate limits; apply safe timeouts, request limits and graceful fallback when the AI provider is unavailable.
-- [ ] Match generated ingredients against the live Beimma catalogue, real product IDs, prices, sale units, pack sizes and stock; unresolved or incompatible matches must be clearly flagged.
-- [ ] Reuse deterministic measured-pack conversion helpers; do not guess tray, bunch, cup, handful or piece conversions.
-- [ ] Let customers select and confirm products before adding them to the cart; AI must never silently create products, claim stock or submit orders.
-- [ ] Capture dietary preferences and allergies only when supplied by the customer; use conservative allergen warnings and do not make unsupported allergen-free or medical claims.
-- [ ] Deliver the same AI meal and grocery features to web and Expo mobile through the shared API.
-- [ ] Add regression tests for cart ownership, recipe output validation, ingredient matching, pack conversions, allergy exclusions, model failure and cart-add revalidation.
-- [ ] Verify the legacy AI flow definitions from the earlier Beimma PWA archive are represented in the new API and UX. The old /ai page was a placeholder, and these AI flows are not present in the current feature branch.
+### AI cooking and shopping assistant — API foundation restored; customer UI and verification pending
+- [x] Restore the legacy **recipe suggestions from cart** API: authenticated request, 1–3 validated recipes, numeric ingredient quantities and server-derived in-basket/additional status.
+- [x] Restore the **smart shopping-list generator** API: 1–30 days, servings, preferences, dietary restrictions, customer-supplied allergies, optional KES budget and pantry items.
+- [x] Add **Suggest my week** API using only the existing Kenyan recipe IDs; the returned plan is not saved automatically.
+- [x] Keep Gemini calls on the server through authenticated Hono endpoints; add server-only GEMINI_API_KEY and configurable GEMINI_MODEL.
+- [x] Validate AI JSON against Zod schemas, apply per-customer in-memory rate limits, timeouts and graceful provider-error responses.
+- [x] Match generated ingredients against the live catalogue, current stock, published customer price, supported sale units and deterministic measured-pack conversions; flag missing or incompatible matches.
+- [ ] Build the customer-facing AI cooking screens for web and Expo mobile, including editable week suggestions and clear product-selection controls.
+- [ ] Let customers review and confirm matched products before adding them to the cart; AI must never silently create products, claim stock or submit orders.
+- [ ] Capture dietary preferences and allergies only when supplied by the customer; use conservative warnings and do not make unsupported allergen-free or medical claims.
+- [ ] Add regression tests for cart input validation, recipe output validation, ingredient matching, pack conversions, allergy restrictions, provider failure and cart-add revalidation.
+- [ ] Replace in-memory AI rate limits with durable per-customer controls before public launch.
+- [x] Use the earlier Beimma PWA archive as the functional reference for the two legacy AI flows. Its /ai page was a placeholder, so the current experience is being rebuilt in this app rather than copied from the old UI.
 
 ### Local pickup and order fulfilment
 - [x] Pickup point schema and staff create/edit/activate/deactivate API.
