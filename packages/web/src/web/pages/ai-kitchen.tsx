@@ -30,6 +30,7 @@ export default function AiKitchenPage() {
   const [servings, setServings] = useState(4);
   const [budget, setBudget] = useState("");
   const [selectedProducts, setSelectedProducts] = useState<Record<string, number>>({});
+  const [selectedRecipeProducts, setSelectedRecipeProducts] = useState<Record<string, number>>({});
   const [suggestedPlan, setSuggestedPlan] = useState<Record<string, { lunch: string | null; dinner: string | null }> | null>(null);
   const [weekNotes, setWeekNotes] = useState("");
   const [notice, setNotice] = useState("");
@@ -48,7 +49,7 @@ export default function AiKitchenPage() {
 
   const recipesMutation = useMutation({
     mutationFn: async () => {
-      const response = await api["ai-cooking"]["recipes-for-cart"].$post({ json: { cartItems } });
+      const response = await api["ai-cooking"]["recipes-for-cart"].$post({ json: { cartItems, dietaryRestrictions: dietary || undefined, allergies: allergies || undefined } });
       const result = await response.json() as any;
       if (!response.ok) throw new Error(result.error || "Could not suggest recipes.");
       return result;
@@ -183,20 +184,32 @@ export default function AiKitchenPage() {
           <div className="flex flex-wrap gap-2">{(cartQuery.data?.items || []).map((item: any) => <span key={item.id} className="rounded-full bg-[#E6F2EF] px-3 py-1.5 text-xs font-medium text-[#23676A]">{item.product?.name} · {item.quantity} {item.product?.unit}</span>)}</div>}
         <div className="mt-5 space-y-4">
           {(recipesMutation.data?.recipes || []).map((recipe: any, recipeIndex: number) => {
-            const extras = recipe.ingredients.filter((ingredient: any) => ingredient.source !== "in_basket");
-            const addOns = extras.flatMap((ingredient: any) => (ingredient.products || []).filter((product: any) => product.canFulfil).slice(0,1).map((product: any) => ({ productId: product.productId, quantity: product.orderQuantity })));
+            const addOns = recipe.ingredients.flatMap((ingredient: any, ingredientIndex: number) => {
+              if (ingredient.source === "in_basket") return [];
+              const key = recipeIndex + ":" + ingredientIndex;
+              const chosenId = selectedRecipeProducts[key];
+              const selected = (ingredient.products || []).find((product: any) => product.productId === chosenId && product.canFulfil);
+              return selected ? [{ productId: selected.productId, quantity: selected.orderQuantity }] : [];
+            });
             return <article key={recipe.name + recipeIndex} className="rounded-2xl border border-slate-200 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><h3 className="text-lg font-bold text-slate-900">{recipe.name}</h3><p className="mt-1 text-sm text-slate-600">{recipe.summary}</p><p className="mt-2 flex items-center gap-1 text-xs text-slate-500"><Clock size={13}/>{recipe.prepMinutes} min · {recipe.difficulty}</p></div>
                 <button className="rounded-xl bg-[#FFDA63] px-3 py-2 text-xs font-bold text-[#23676A] disabled:opacity-40" disabled={!customer || !addOns.length} onClick={async () => {
-                  try { const count = await addItems(addOns); setNotice(count + " additional product choice(s) added to your basket."); }
+                  try { const count = await addItems(addOns); setNotice(count + " selected product choice(s) added to your basket."); }
                   catch (error) { setNotice((error as Error).message); }
-                }}>Add available extras</button>
+                }}>Add selected extras</button>
               </div>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
                 <div><h4 className="mb-2 text-sm font-semibold text-slate-800">Ingredients</h4><ul className="space-y-2">{recipe.ingredients.map((ingredient: any, index: number) => <li key={index} className="rounded-lg bg-slate-50 p-2 text-sm">
                   <div className="flex justify-between gap-2"><span className="font-medium text-slate-800">{ingredient.name} · {ingredient.quantity} {ingredient.unit}</span><span className={"shrink-0 text-xs font-semibold " + (ingredient.source === "in_basket" ? "text-emerald-700" : "text-amber-700")}>{ingredient.source === "in_basket" ? "In your basket" : "Additional"}</span></div>
-                  {ingredient.source !== "in_basket" && <p className="mt-1 text-xs text-slate-500">{String(ingredient.availability).replaceAll("_"," ")}{ingredient.products?.length ? " · " + ingredient.products.length + " catalogue match(es)" : ""}</p>}
+                  {ingredient.source !== "in_basket" && <>
+                    <p className="mt-1 text-xs text-slate-500">{String(ingredient.availability).replaceAll("_"," ")}</p>
+                    {ingredient.products?.length > 0 && <select className={field + " mt-2"} value={selectedRecipeProducts[recipeIndex + ":" + index] || 0} onChange={(event) => setSelectedRecipeProducts((old) => ({ ...old, [recipeIndex + ":" + index]: Number(event.target.value) }))}>
+                      <option value={0}>Choose a product to add (optional)</option>
+                      {ingredient.products.map((product: any) => <option key={product.productId} value={product.productId} disabled={!product.canFulfil}>{product.name} · {product.orderQuantity} {product.unit} · KES {product.price}{product.canFulfil ? "" : " · not enough stock"}</option>)}
+                    </select>}
+                    {!ingredient.products?.length && <p className="mt-1 text-xs text-amber-700">No supported catalogue match. This ingredient will not be added.</p>}
+                  </>}
                 </li>)}</ul></div>
                 <div><h4 className="mb-2 text-sm font-semibold text-slate-800">How to cook</h4><ol className="list-inside list-decimal space-y-2 text-sm leading-5 text-slate-600">{recipe.instructions.map((step: string, index: number) => <li key={index}>{step}</li>)}</ol></div>
               </div>
