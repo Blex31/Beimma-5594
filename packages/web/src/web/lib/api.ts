@@ -1,7 +1,23 @@
 import { hc } from "hono/client";
 import type { AppType } from "../../api";
+import { getStaffToken } from "./staff-auth";
+import { getCustomerToken } from "./customer-auth";
 
-const client = hc<AppType>("/");
+const client = hc<AppType>("/", {
+  fetch: (input, init) => {
+    const requestUrl = input instanceof Request ? input.url : String(input);
+    const staffRequest =
+      /\/api\/(admin|procurement|riders|seed)(?:\/|$)/.test(requestUrl) ||
+      /\/api\/orders\/[^/]+\/status(?:\?|$)/.test(requestUrl);
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+    if (!headers.has("Authorization")) {
+      const token = staffRequest ? getStaffToken() : getCustomerToken();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+    }
+    return fetch(input, { ...init, headers });
+  },
+});
 export const api = client.api;
 
 // Session management for cart

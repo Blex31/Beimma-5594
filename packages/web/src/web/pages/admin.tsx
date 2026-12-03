@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { Link } from "wouter";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";\nimport { getStaffToken, saveStaffToken, clearStaffToken } from "../lib/staff-auth";
 import {
   Package, ShoppingBag, Users, TrendingUp, Truck, AlertCircle,
   CheckCircle, Clock, Edit2, Trash2, Plus, Leaf, X
@@ -12,7 +12,7 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: "#8b5cf6", delivered: "#16a34a", cancelled: "#ef4444",
 };
 
-export default function AdminPage() {
+function AdminDashboard() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders">("overview");
   const [showAddProduct, setShowAddProduct] = useState(false);
@@ -335,5 +335,69 @@ export default function AdminPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+
+export default function AdminPage() {
+  const [token, setToken] = useState(() => getStaffToken());
+  const [draft, setDraft] = useState(() => getStaffToken());
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  async function unlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const candidate = draft.trim();
+    if (!candidate) {
+      setError("Enter the staff access token.");
+      return;
+    }
+    setChecking(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/stats", {
+        headers: { Authorization: `Bearer ${candidate}` },
+      });
+      if (!response.ok) {
+        setError(response.status === 503
+          ? "Staff access has not been configured on the server."
+          : "That staff token was not accepted.");
+        return;
+      }
+      saveStaffToken(candidate);
+      setToken(candidate);
+    } catch {
+      setError("Unable to reach Beimma. Check your connection and try again.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  if (!token) {
+    return (
+      <main className="min-h-screen bg-[#F7F8F4] px-4 py-12">
+        <form onSubmit={unlock} className="mx-auto mt-16 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#E6F2EF] text-[#23676A]">
+            <Leaf size={24} />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">Beimma staff access</h1>
+          <p className="mt-2 text-sm text-slate-600">Enter the staff access token supplied by your Beimma system administrator.</p>
+          <label htmlFor="staff-token" className="mt-6 block text-sm font-semibold text-slate-700">Staff access token</label>
+          <input id="staff-token" type="password" autoComplete="current-password" value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-[#38A3A5]" required />
+          {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+          <button type="submit" disabled={checking} className="mt-5 w-full rounded-xl bg-[#23676A] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{checking ? "Checking access…" : "Unlock staff dashboard"}</button>
+          <Link to="/" className="mt-4 block text-center text-sm font-medium text-[#23676A]">Return to Beimma shop</Link>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex justify-end border-b border-slate-200 bg-white px-4 py-2">
+        <button type="button" onClick={() => { clearStaffToken(); setToken(""); setDraft(""); }} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Lock staff dashboard</button>
+      </div>
+      <AdminDashboard key={token} />
+    </>
   );
 }
