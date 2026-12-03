@@ -64,7 +64,7 @@ export const pickupPoints = new Hono()
     await recordStaffAudit(actor, "pickup_point_created", "pickup_point", point?.id, { name, county, town });
     return c.json({ pickupPoint: point }, 201);
   })
-  .patch("/:id", requireStaff, async (c) => {
+  .patch("/:id", requireStaffRoles("owner", "admin", "fulfilment"), async (c) => {
     const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid pickup point ID." }, 400);
     const [current] = await db.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, id)).limit(1);

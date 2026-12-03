@@ -273,7 +273,8 @@ export const staffAuth = new Hono()
   })
   .patch("/users/:id", requireStaffRoles("owner"), async (c) => {
     const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
-    const id = c.req.param("id");
+    const id = c.req.param("id") || "";
+    if (!id) return c.json({ error: "Staff account not found." }, 404);
     const body = await c.req.json().catch(() => null);
     const [target] = await db.select().from(schema.staffAccounts).where(eq(schema.staffAccounts.id, id)).limit(1);
     if (!target) return c.json({ error: "Staff account not found." }, 404);

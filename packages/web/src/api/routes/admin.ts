@@ -63,7 +63,8 @@ export const admin = new Hono()
     return c.json({ accounts: enriched }, 200);
   })
   .patch("/customer-identifiers/:id/verification", requireStaffRoles("owner", "admin"), async (c) => {
-    const id = c.req.param("id");
+    const id = c.req.param("id") || "";
+    if (!id) return c.json({ error: "Business identifier not found." }, 404);
     const body = await c.req.json().catch(() => null);
     const status = typeof body?.verificationStatus === "string" ? body.verificationStatus : "";
     if (!["pending", "verified", "rejected"].includes(status)) {
@@ -79,7 +80,8 @@ export const admin = new Hono()
     return c.json({ success: true, verificationStatus: status }, 200);
   })
   .patch("/customer-accounts/:id/approval", requireStaffRoles("owner", "admin"), async (c) => {
-    const id = c.req.param("id");
+    const id = c.req.param("id") || "";
+    if (!id) return c.json({ error: "Organisation account not found." }, 404);
     const body = await c.req.json().catch(() => null);
     const status = typeof body?.approvalStatus === "string" ? body.approvalStatus : undefined;
     const allowedStatuses = ["pending_review", "approved", "rejected", "suspended"];
