@@ -223,11 +223,17 @@ export async function ensureTables() {
     await client.execute(sql);
   }
 
-  // Upgrade organisation accounts with an explicit trade-pricing entitlement.
+  // Upgrade organisation accounts with review metadata and a separate trade-pricing entitlement.
   const accountInfo = await client.execute("PRAGMA table_info(customer_accounts)");
   const accountColumns = new Set(accountInfo.rows.map((row) => String(row.name)));
-  if (!accountColumns.has("wholesale_enabled")) {
-    await client.execute("ALTER TABLE customer_accounts ADD COLUMN wholesale_enabled INTEGER NOT NULL DEFAULT 0");
+  const accountAdditions: Array<[string, string]> = [
+    ["organisation_type", "TEXT"],
+    ["legal_form", "TEXT"],
+    ["beimma_business_id", "TEXT"],
+    ["wholesale_enabled", "INTEGER NOT NULL DEFAULT 0"],
+  ];
+  for (const [name, definition] of accountAdditions) {
+    if (!accountColumns.has(name)) await client.execute("ALTER TABLE customer_accounts ADD COLUMN " + name + " " + definition);
   }
 
   // Add columns safely to databases created before the Beimma procurement model.
@@ -258,17 +264,7 @@ export async function ensureTables() {
     if (!orderColumns.has(name)) await client.execute("ALTER TABLE orders ADD COLUMN " + name + " " + definition);
   }
 
-  // Extend legacy account records safely; existing Mama Mboga accounts become market-trader organisations.
-  const accountInfo = await client.execute("PRAGMA table_info(customer_accounts)");
-  const accountColumns = new Set(accountInfo.rows.map((row) => String(row.name)));
-  const accountAdditions: Array<[string, string]> = [
-    ["organisation_type", "TEXT"],
-    ["legal_form", "TEXT"],
-    ["beimma_business_id", "TEXT"],
-  ];
-  for (const [name, definition] of accountAdditions) {
-    if (!accountColumns.has(name)) await client.execute("ALTER TABLE customer_accounts ADD COLUMN " + name + " " + definition);
-  }
+  // Extend legacy Mama Mboga records as market-trader organisations.
   await client.execute("UPDATE customer_accounts SET account_type = 'individual' WHERE account_type = 'retail'");
   await client.execute("UPDATE customer_accounts SET account_type = 'organisation', organisation_type = COALESCE(organisation_type, 'market_trader'), legal_form = COALESCE(legal_form, 'informal'), beimma_business_id = COALESCE(beimma_business_id, 'BM-BIZ-' || upper(substr(replace(id, '-', ''), 1, 8))) WHERE account_type = 'mama_mboga'");
   await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS customer_accounts_beimma_business_id_idx ON customer_accounts(beimma_business_id)");
