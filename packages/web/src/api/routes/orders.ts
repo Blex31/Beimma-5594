@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq, desc, and, ne, gte, lt, gt, isNull, or, sql } from "drizzle-orm";
-import { requireStaff } from "../staff-auth";
+import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 import { randomBytes } from "node:crypto";
 import { getAuthenticatedCustomer } from "../auth";
 
@@ -217,7 +217,7 @@ export const orders = new Hono()
       throw error;
     }
   })
-  .patch("/:id/status", requireStaff, async (c) => {
+  .patch("/:id/status", requireStaffRoles("owner", "admin", "fulfilment"), async (c) => {
     const id = Number(c.req.param("id"));
     const body = await c.req.json();
     const status = typeof body?.status === "string" ? body.status : "";

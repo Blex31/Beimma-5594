@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { requireStaff } from "../staff-auth";
+import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 
 const slots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
 const todayInKenya = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
@@ -45,7 +45,7 @@ export const pickupPoints = new Hono()
     });
     return c.json({ date, pickupPoint: point, slots: availability }, 200);
   })
-  .post("/", requireStaff, async (c) => {
+  .post("/", requireStaffRoles("owner", "admin", "fulfilment"), async (c) => {
     const body = await c.req.json().catch(() => null);
     const name = clean(body?.name, 120);
     const county = clean(body?.county, 80);

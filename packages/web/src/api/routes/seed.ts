@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { requireStaff } from "../staff-auth";
+import { requireStaffRoles } from "../staff-auth";
 
 const DEFAULT_CATEGORIES = [
   { name: "Fruits", icon: "🍎", color: "#16a34a" },
@@ -107,7 +107,7 @@ export async function runSeed() {
 }
 
 export const seed = new Hono()
-  .use("*", requireStaff)
+  .use("*", requireStaffRoles("owner", "admin"))
   .post("/", async (c) => {
     if (process.env.BEIMMA_ALLOW_DEMO_SEED !== "true") {
       return c.json({ error: "Demo seeding is disabled. Set BEIMMA_ALLOW_DEMO_SEED=true only in a disposable development database." }, 403);
