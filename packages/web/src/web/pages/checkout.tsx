@@ -249,7 +249,7 @@ export default function CheckoutPage() {
             <label className="mt-3 block text-xs font-medium text-gray-600">Collection notes (optional)<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="e.g. Another household member will collect" className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm"/></label>
           </div>}
 
-          {/* Promo Code */
+          {/* Promo Code */}
           <div className="card p-5">
             <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">
               <Tag size={18} style={{ color: "#FFDA63" }} /> Promo Code
