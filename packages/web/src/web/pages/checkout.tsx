@@ -3,7 +3,7 @@ import { api, getSessionId } from "../lib/api";
 import { Layout } from "../components/Layout";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { MapPin, Tag, Clock, Plus, CheckCircle, X } from "lucide-react";
+import { MapPin, Tag, Clock, Plus, CheckCircle, X, Store, CalendarDays } from "lucide-react";
 
 export default function CheckoutPage() {
   const sessionId = getSessionId();
@@ -14,11 +14,27 @@ export default function CheckoutPage() {
   const [promoResult, setPromoResult] = useState<any>(null);
   const [promoLoading, setPromoLoading] = useState(false);
   const [selectedAddress, setSelectedAddress] = useState<number | null>(null);
+  const [fulfilmentType, setFulfilmentType] = useState<"delivery" | "pickup">("delivery");
+  const [selectedPickupPoint, setSelectedPickupPoint] = useState<number | null>(null);
+  const [pickupDate, setPickupDate] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); });
+  const [pickupSlot, setPickupSlot] = useState("");
   const [scheduled, setScheduled] = useState(false);
   const [scheduledTime, setScheduledTime] = useState("");
   const [notes, setNotes] = useState("");
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [newAddress, setNewAddress] = useState({ label: "Home", street: "", city: "Nairobi", area: "" });
+
+  const pickupPointsQ = useQuery({
+    queryKey: ["pickup-points"],
+    queryFn: async () => (await api["pickup-points"].$get()).json(),
+  });
+  const pickupAvailabilityQ = useQuery({
+    queryKey: ["pickup-availability", selectedPickupPoint, pickupDate],
+    queryFn: async () => (await api["pickup-points"][":id"].availability.$get({
+      param: { id: String(selectedPickupPoint) }, query: { date: pickupDate },
+    })).json(),
+    enabled: fulfilmentType === "pickup" && !!selectedPickupPoint && !!pickupDate,
+  });
 
   const { data: cartData } = useQuery({
     queryKey: ["cart", sessionId],
@@ -48,11 +64,15 @@ export default function CheckoutPage() {
       const res = await api.orders.$post({
         json: {
           sessionId,
-          addressId: selectedAddress,
+          fulfilmentType,
+          addressId: fulfilmentType === "delivery" ? selectedAddress : null,
+          pickupPointId: fulfilmentType === "pickup" ? selectedPickupPoint : null,
+          pickupDate: fulfilmentType === "pickup" ? pickupDate : null,
+          pickupSlot: fulfilmentType === "pickup" ? pickupSlot : null,
+          paymentMethod: "cash_on_delivery",
           promoCode: promoResult?.valid ? promoCode : null,
-          scheduledFor: scheduled && scheduledTime ? new Date(scheduledTime).toISOString() : null,
+          scheduledFor: fulfilmentType === "delivery" && scheduled && scheduledTime ? new Date(scheduledTime).toISOString() : null,
           notes,
-          userId: "guest",
         },
       });
       return res.json();
@@ -78,9 +98,10 @@ export default function CheckoutPage() {
 
   const items = cartData?.items || [];
   const subtotal = cartData?.subtotal || 0;
-  const deliveryFee = 50;
+  const deliveryFee = fulfilmentType === "pickup" ? 0 : 50;
   const discount = promoResult?.valid ? promoResult.discount : 0;
   const total = subtotal + deliveryFee - discount;
+  const canPlaceOrder = fulfilmentType === "delivery" ? !!selectedAddress : !!selectedPickupPoint && !!pickupSlot && !!(pickupAvailabilityQ.data as any)?.slots?.some((slot:any)=>slot.slot===pickupSlot && slot.available);
   const addresses = addrData?.addresses || [];
 
   if (items.length === 0) {
@@ -94,6 +115,42 @@ export default function CheckoutPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-5">
+          {/* Local fulfilment */}
+          <div className="card p-5">
+            <h3 className="mb-3 font-bold text-gray-900">How would you like to receive your groceries?</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={() => { setFulfilmentType("delivery"); setPickupSlot(""); }} className={"rounded-xl border p-4 text-left " + (fulfilmentType === "delivery" ? "border-[#38A3A5] bg-[#E6F2EF]" : "border-gray-200")}>
+                <Truck className="mb-2 text-[#38A3A5]" size={20}/><span className="block font-semibold text-slate-900">Home delivery</span><span className="mt-1 block text-xs text-slate-500">Bring your order to a saved address.</span>
+              </button>
+              <button type="button" onClick={() => { setFulfilmentType("pickup"); setSelectedAddress(null); setScheduled(false); }} className={"rounded-xl border p-4 text-left " + (fulfilmentType === "pickup" ? "border-[#38A3A5] bg-[#E6F2EF]" : "border-gray-200")}>
+                <Store className="mb-2 text-[#38A3A5]" size={20}/><span className="block font-semibold text-slate-900">Collect from a pickup point</span><span className="mt-1 block text-xs text-slate-500">Choose a nearby Beimma collection location.</span>
+              </button>
+            </div>
+            {fulfilmentType === "pickup" && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-600">Collection point
+                <select value={selectedPickupPoint || ""} onChange={event=>{setSelectedPickupPoint(Number(event.target.value)||null);setPickupSlot("");}} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm">
+                  <option value="">Choose a pickup point</option>
+                  {(pickupPointsQ.data as any)?.pickupPoints?.map((point:any)=><option key={point.id} value={point.id}>{point.name} · {point.town}, {point.county}</option>)}
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-slate-600">Collection date
+                <input type="date" min={new Date(Date.now()+86400000).toISOString().slice(0,10)} value={pickupDate} onChange={event=>{setPickupDate(event.target.value);setPickupSlot("");}} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm"/>
+              </label>
+              {selectedPickupPoint && <div className="sm:col-span-2">
+                <p className="mb-2 text-xs font-semibold text-slate-600"><CalendarDays className="mr-1 inline" size={14}/>Available collection times</p>
+                {pickupAvailabilityQ.isLoading ? <p className="text-sm text-slate-500">Checking collection capacity…</p> :
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {((pickupAvailabilityQ.data as any)?.slots || []).map((slot:any)=><button key={slot.slot} type="button" disabled={!slot.available} onClick={()=>setPickupSlot(slot.slot)} className={"rounded-xl border px-2 py-3 text-xs font-semibold " + (pickupSlot===slot.slot ? "border-[#23676A] bg-[#E6F2EF] text-[#23676A]" : "border-slate-200 text-slate-700") + (!slot.available?" opacity-40":"")}>{slot.slot}<span className="mt-1 block text-[10px] font-normal">{slot.remaining} spaces left</span></button>)}
+                  </div>}
+                {(pickupPointsQ.data as any)?.pickupPoints?.find((p:any)=>p.id===selectedPickupPoint)?.instructions && <p className="mt-2 text-xs text-slate-500">{(pickupPointsQ.data as any).pickupPoints.find((p:any)=>p.id===selectedPickupPoint).instructions}</p>}
+              </div>}
+              {pickupPointsQ.isError && <p className="text-sm text-red-600">Pickup points could not be loaded. Please try again.</p>}
+              {selectedPickupPoint && pickupAvailabilityQ.isError && <p className="text-sm text-red-600">Collection availability could not be checked.</p>}
+              {!(pickupPointsQ.data as any)?.pickupPoints?.length && !pickupPointsQ.isLoading && <p className="sm:col-span-2 text-sm text-amber-700">No active pickup points have been added by Beimma yet.</p>}
+            </div>}
+          </div>
+
+          {fulfilmentType === "delivery" && <>
           {/* Delivery Address */}
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
@@ -185,7 +242,14 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* Promo Code */}
+          </>}
+          {fulfilmentType === "pickup" && <div className="card p-5">
+            <h3 className="font-bold text-gray-900">Collection instructions</h3>
+            <p className="mt-2 text-sm text-gray-500">When your groceries are ready, Beimma will send a collection notification and a one-time collection code. Bring the code to the pickup point.</p>
+            <label className="mt-3 block text-xs font-medium text-gray-600">Collection notes (optional)<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="e.g. Another household member will collect" className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm"/></label>
+          </div>}
+
+          {/* Promo Code */
           <div className="card p-5">
             <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">
               <Tag size={18} style={{ color: "#FFDA63" }} /> Promo Code
@@ -251,7 +315,7 @@ export default function CheckoutPage() {
             </div>
             <button
               onClick={() => placeOrder.mutate()}
-              disabled={placeOrder.isPending || !selectedAddress}
+              disabled={placeOrder.isPending || !canPlaceOrder}
               className="btn-primary w-full mt-4 disabled:opacity-60"
             >
               {placeOrder.isPending ? (
@@ -261,10 +325,11 @@ export default function CheckoutPage() {
                 </span>
               ) : "Place Order"}
             </button>
-            {!selectedAddress && (
-              <p className="text-xs text-center text-gray-400 mt-2">Please select a delivery address</p>
+            {!canPlaceOrder && (
+              <p className="text-xs text-center text-gray-400 mt-2">{fulfilmentType === "delivery" ? "Please select a delivery address." : "Choose a pickup point and an available collection slot."}</p>
             )}
-            <p className="text-xs text-center text-gray-400 mt-2">Cash on delivery / M-Pesa available</p>
+            {placeOrder.isError && <p role="alert" className="mt-3 text-xs text-center text-red-600">{(placeOrder.error as Error).message}</p>}
+            <p className="mt-2 text-center text-xs text-gray-400">Cash on delivery is enabled. M-Pesa will appear when the payment integration is configured.</p>
           </div>
         </div>
       </div>
