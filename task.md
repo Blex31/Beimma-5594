@@ -53,7 +53,8 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Web planner lets the customer select matched products/substitutes before adding eligible items to cart.
 - [x] Native planner can add available matching products to cart.
 - [x] Native planner lets households select an in-stock matching product or same-unit substitute per ingredient.
-- [ ] Improve product unit/pack-size conversions (e.g. bunch vs kg, tray vs piece, 500 ml vs litre).
+- [x] Convert known measured pack sizes between ingredient quantities and catalogue sale units (e.g. recipe kg to 500 g packs; recipe litres to 500 ml packs).
+- [ ] Add explicit catalogue conversion metadata for non-standard packs and operational units (e.g. tray-to-piece, bunch weights); no guessed conversions are applied.
 - [ ] Allow customers to mark pantry items they already have.
 - [ ] Review recipes, portion assumptions and household preferences with Beimma.
 
@@ -81,9 +82,11 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Authenticated order creation and saved-address ownership check.
 - [x] Web checkout loads and creates only the signed-in customer’s saved addresses.
 - [x] Native checkout passes its persisted cart-session ID and uses account-owned delivery addresses.
+- [x] Web and native meal planners use calculated sale-unit quantities when adding measured packs to the cart.
 - [x] Server-side stock validation and conditional stock decrement are performed in the order transaction to prevent overselling.
 - [x] Promo-code usage is claimed atomically with the order so concurrent checkouts cannot exceed the configured use limit.
 - [x] Order status transitions use a conditional update to prevent duplicate cancellation/restocking from simultaneous staff actions.
+- [x] Promo-code use limits are claimed atomically with the order transaction to prevent concurrent checkouts exceeding the limit.
 - [x] Delivery vs pickup fulfilment persisted on the order.
 - [x] Pickup orders do not incur the delivery fee or rider assignment.
 - [x] Checkout only advertises cash on delivery while it is the only enabled method.
