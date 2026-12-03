@@ -80,11 +80,12 @@ This is a Bun workspaces + Turborepo monorepo.
 Important customer/API routes include:
 - /signup and /login: customer registration and login.
 - /meal-planner: weekly lunch/dinner planner.
+- /ai-kitchen: AI cooking assistant (cart-based recipe suggestions, smart grocery lists and editable weekly meal suggestions) when Gemini is configured.
 - /business-quote: business bulk-pricing enquiry.
 - /admin: staff email/password sign-in and role-aware operations dashboard.
 - /admin/procurement: internal supplier, purchase order and inventory workflow.
 
-API feature groups include /api/auth, /api/orders, /api/addresses, /api/meal-planner, /api/pickup-points, /api/admin, /api/procurement, /api/riders and /api/seed.
+API feature groups include /api/auth, /api/orders, /api/addresses, /api/meal-planner, /api/ai-cooking, /api/pickup-points, /api/admin, /api/procurement, /api/riders and /api/seed.
 
 ## Local development
 
@@ -104,6 +105,8 @@ Required operational values:
 - BEIMMA_BOOTSTRAP_ADMIN_NAME, BEIMMA_BOOTSTRAP_ADMIN_EMAIL and BEIMMA_BOOTSTRAP_ADMIN_PASSWORD: one-time initial owner provisioning values. The password must be at least 14 characters.
 - EXPO_PUBLIC_API_URL: base URL of the API environment the Expo app should call.
 - WEBSITE_URL: deployed website origin where applicable.
+- GEMINI_API_KEY: server-only Google Gemini API key; never expose it to browser or Expo public environment variables.
+- GEMINI_MODEL: optional server-side model override (defaults to gemini-3.8-flash).
 
 The native app reads EXPO_PUBLIC_API_URL; the previous hard-coded preview URL has been removed. Set this variable in the Expo build/runtime environment before device builds.
 
@@ -135,3 +138,15 @@ A passing CI run is not the same as a production release. Before launch:
 8. Configure production domains/API URLs, monitoring, backups and deployment secrets.
 
 Do not merge or deploy the current feature branch to production until staging migrations, security setup, provider configuration and real-device checks have been completed.
+
+
+## AI cooking assistant
+
+Beimma's AI cooking endpoints are served by the same authenticated API used by web and mobile:
+- `POST /api/ai-cooking/recipes-for-cart`: suggests up to three recipes from catalogue product IDs and quantities supplied by the signed-in customer.
+- `POST /api/ai-cooking/smart-shopping-list`: generates a Kenyan-oriented grocery list for 1–30 days with household servings, preferences, pantry items, dietary restrictions, optional allergy notes and a KES budget guide.
+- `POST /api/ai-cooking/suggest-week`: proposes lunch and dinner for each day of the week using only Beimma's existing Kenyan recipe catalogue. The API does not save the plan.
+
+The API validates model responses and resolves suggested ingredients against Beimma's live product catalogue, sale units, stock and the signed-in customer's applicable retail or approved wholesale price. It does not invent catalogue products or stock. Unknown unit conversions are flagged rather than guessed. Customers must review product matches and confirm additions. AI suggestions are estimates, not medical or allergen-free advice.
+
+Configure `GEMINI_API_KEY` as a server secret. The default model is `gemini-3.8-flash`; use `GEMINI_MODEL` to override it server-side. Without the key, the AI endpoints return a clear unavailable response while the normal catalogue and meal planner continue to work. Rate limiting is currently in-memory per API process and must be replaced with durable shared rate limiting before a multi-instance public launch. The AI UI and live-provider verification remain release work.
