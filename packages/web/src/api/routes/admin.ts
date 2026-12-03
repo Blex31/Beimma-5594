@@ -160,13 +160,11 @@ export const admin = new Hono()
 
     const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
     if (!actor) return c.json({ error: "Staff sign-in is required." }, 401);
-    let resolvedOrderId: number | null = null;
     try {
       await db.transaction(async (tx) => {
         const [payment] = await tx.select().from(schema.paymentTransactions)
           .where(eq(schema.paymentTransactions.id, id)).limit(1);
         if (!payment || payment.status !== "review_required") throw new Error("PAYMENT_REVIEW_NOT_OPEN");
-        resolvedOrderId = payment.orderId;
         const [order] = await tx.select().from(schema.orders)
           .where(eq(schema.orders.id, payment.orderId)).limit(1);
         if (!order) throw new Error("PAYMENT_ORDER_NOT_FOUND");
