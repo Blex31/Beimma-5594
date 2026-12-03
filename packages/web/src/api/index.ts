@@ -15,6 +15,7 @@ import { business } from './routes/business';
 import { auth } from './auth';
 import { staffAuth, ensureInitialStaffAccount } from './staff-auth';
 import { mealPlanner } from './routes/meal-planner';
+import { aiCooking } from './routes/ai-cooking';
 import { pickupPoints } from './routes/pickup-points';
 import { payments } from './routes/payments';
 import { seed, ensureDefaultCategories } from './routes/seed';
@@ -65,6 +66,7 @@ const app = new Hono()
   .route('/auth', auth)
   .route('/staff-auth', staffAuth)
   .route('/meal-planner', mealPlanner)
+  .route('/ai-cooking', aiCooking)
   .route('/pickup-points', pickupPoints)
   .route('/payments', payments)
   .route('/seed', seed);
