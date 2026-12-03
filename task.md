@@ -128,6 +128,8 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Add environment placeholders to .env.example.
 - [x] Add one-time bootstrap owner environment placeholders and demo-seed safety flag.
 - [x] Disable automatic insertion of fake demo products/prices/riders/addresses on new database startup.
+- [ ] Set and securely back up BEIMMA_IDENTIFIER_ENCRYPTION_KEY in each staging/production environment before migrating legacy identifier values.
+- [ ] Verify legacy identifier encryption on a disposable staging database copy before production rollout.
 - [ ] Configure staging database, deploy-time secrets and production API URL.
 - [ ] Run database initialisation/migrations on a disposable staging copy and verify legacy data migration.
 - [ ] Add staff MFA, password reset and email invitation flow; staff users are currently created by an owner using a temporary password.
