@@ -144,7 +144,7 @@ async function callGemini<T>(prompt: string, outputSchema: z.ZodType<T>): Promis
   const raw = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
   if (!raw) throw new Error("AI_EMPTY_RESPONSE");
   const fence = String.fromCharCode(96).repeat(3);
-  const cleaned = raw.startsWith(fence) ? raw.slice(fence.length).replace(/^json\\s*/i, "").split(fence)[0].trim() : raw;
+  const cleaned = raw.startsWith(fence) ? raw.slice(fence.length).replace(/^json\s*/i, "").split(fence)[0].trim() : raw;
   let result: unknown;
   try { result = JSON.parse(cleaned); } catch { throw new Error("AI_INVALID_JSON"); }
   return outputSchema.parse(result);
