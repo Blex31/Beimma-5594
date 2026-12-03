@@ -136,6 +136,14 @@ export const auth = new Hono()
     if ((identifierType && !identifierValue) || (!identifierType && identifierValue)) {
       return c.json({ error: "Enter both the identifier type and its number, or leave both blank for manual verification." }, 400);
     }
+    let encryptedIdentifierValue: string | null = null;
+    if (accountType === "organisation" && identifierType && identifierValue) {
+      try {
+        encryptedIdentifierValue = encryptIdentifier(identifierValue);
+      } catch {
+        return c.json({ error: "Secure storage for business identifiers is not configured. Remove the optional identifier and request manual verification, or contact Beimma." }, 503);
+      }
+    }
 
     const [existing] = await db.select({ id: schema.customerAccounts.id })
       .from(schema.customerAccounts).where(eq(schema.customerAccounts.email, email)).limit(1);
@@ -169,7 +177,7 @@ export const auth = new Hono()
           });
           if (identifierType && identifierValue) {
             await tx.insert(schema.businessIdentifiers).values({
-              id: randomUUID(), customerId: id, identifierType, identifierValue,
+              id: randomUUID(), customerId: id, identifierType, identifierValue: encryptedIdentifierValue!,
               issuer: identifierIssuer || null, verificationStatus: "pending", createdAt: now,
             });
           }
