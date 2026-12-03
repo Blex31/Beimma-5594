@@ -148,7 +148,7 @@ export const orders = new Hono()
         }
         discount = Math.min(discount, subtotal + 50);
         const deliveryFee = fulfilmentType === "pickup" ? 0 : 50;
-        const total = Math.max(0, subtotal + deliveryFee - discount);
+        const total = Math.round(Math.max(0, subtotal + deliveryFee - discount));
         const [created] = await tx.insert(schema.orders).values({
           userId: customer.id,
           status: "confirmed", total, subtotal, deliveryFee, discount,
