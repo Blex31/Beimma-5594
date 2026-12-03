@@ -1,7 +1,8 @@
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
+import { getCustomerProfile } from "../../lib/customer-auth";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, MapPin, Package, Store, Truck } from "lucide-react-native";
 
@@ -33,6 +34,8 @@ function formatAddress(snapshot?: string | null) {
 export default function TrackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const customer = getCustomerProfile();
   const query = useQuery({
     queryKey: ["order", id],
     queryFn: async () => {
@@ -48,6 +51,33 @@ export default function TrackScreen() {
   });
   const data = query.data as any;
   const order = data?.order;
+  const paymentStatusQuery = useQuery({
+    queryKey: ["mpesa-status", id],
+    queryFn: async () => {
+      const response = await api.payments.mpesa.status[":orderId"].$get({ param: { orderId: String(id) } });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not load payment status.");
+      return payload;
+    },
+    enabled: !!order && String(order.paymentMethod || "").startsWith("mpesa"),
+    refetchInterval: current => (current.state.data as any)?.paymentStatus === "paid" ? false : 10000,
+  });
+  const retryMpesa = useMutation({
+    mutationFn: async () => {
+      const response = await api.payments.mpesa["stk-push"].$post({
+        json: { orderId: Number(id), phoneNumber: customer?.phone || "" } as any,
+      });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not start another M-Pesa prompt.");
+      return payload;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["mpesa-status", id] });
+      await queryClient.invalidateQueries({ queryKey: ["order", id] });
+      Alert.alert("M-Pesa prompt sent", "Enter your M-Pesa PIN on your phone to complete payment.");
+    },
+    onError: error => Alert.alert("M-Pesa payment", (error as Error).message),
+  });
   const steps = order?.fulfilmentType === "pickup" ? PICKUP_STEPS : DELIVERY_STEPS;
   const currentIndex = steps.findIndex(step => step.key === order?.status);
 
@@ -82,6 +112,23 @@ export default function TrackScreen() {
           </View>;
         })}
         {order.status === "cancelled" && <Text style={{ marginTop: 12, color: "#b91c1c", fontSize: 12 }}>This order has been cancelled.</Text>}
+      </View>
+
+      <View style={{ backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 15 }}>
+        <Text style={{ fontSize: 15, fontWeight: "bold", color: "#111827", marginBottom: 8 }}>Payment</Text>
+        {order.paymentMethod === "cash_on_delivery" ? <Text style={{ color: "#64748b", fontSize: 12 }}>Cash on delivery / collection. Payment has not been recorded yet.</Text> : <>
+          <Text style={{ color: "#111827", fontWeight: "600", fontSize: 13 }}>{String(paymentStatusQuery.data?.paymentStatus || order.paymentStatus).replaceAll("_", " ")}</Text>
+          {paymentStatusQuery.data?.transaction?.status === "pending" && <Text style={{ marginTop: 4, color: "#64748b", fontSize: 11 }}>M-Pesa prompt sent to {paymentStatusQuery.data.transaction.phoneNumber || "your phone"}. Enter your M-Pesa PIN to complete payment.</Text>}
+          {paymentStatusQuery.data?.transaction?.receiptNumber && <Text style={{ marginTop: 8, color: "#047857", fontSize: 12, fontWeight: "bold" }}>M-Pesa receipt: {paymentStatusQuery.data.transaction.receiptNumber}</Text>}
+          {paymentStatusQuery.data?.paymentStatus === "review_required" && <Text style={{ marginTop: 6, color: "#b45309", fontSize: 11 }}>This payment needs manual verification. Contact Beimma support and quote order #{order.id}.</Text>}
+          {paymentStatusQuery.data?.paymentStatus === "failed" && <View style={{ marginTop: 9 }}>
+            <Text style={{ marginBottom: 7, color: "#b91c1c", fontSize: 11 }}>The M-Pesa payment did not complete. Your order is still saved.</Text>
+            <TouchableOpacity disabled={retryMpesa.isPending || !customer?.phone} onPress={() => retryMpesa.mutate()} style={{ borderRadius: 10, backgroundColor: "#23676A", paddingVertical: 11, alignItems: "center", opacity: retryMpesa.isPending || !customer?.phone ? 0.5 : 1 }}>
+              <Text style={{ color: "white", fontWeight: "bold", fontSize: 12 }}>{retryMpesa.isPending ? "Sending prompt…" : "Retry M-Pesa"}</Text>
+            </TouchableOpacity>
+          </View>}
+          {paymentStatusQuery.isError && <Text style={{ marginTop: 6, color: "#b91c1c", fontSize: 11 }}>Payment status could not be refreshed.</Text>}
+        </>}
       </View>
 
       {order.fulfilmentType === "pickup" ? <View style={{ backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 15, borderWidth: 1, borderColor: "#B5DDDA" }}>
