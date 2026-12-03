@@ -2,7 +2,12 @@
 
 ## Product direction
 
-Beimma is a Kenya-focused grocery procurement, wholesale, distribution and household shopping platform. It buys from approved suppliers, controls stock and sells to household customers and business/institution buyers. Suppliers remain internal procurement records; this is not a farmer-facing marketplace.
+Beimma is a Kenya-focused household and business grocery e-commerce platform with integrated procurement, wholesale, distribution and local fulfilment. It buys from approved suppliers, controls stock and serves individual households, market traders, retailers, shops, food-service operators and institutions. Suppliers remain internal procurement records; this is not a farmer-facing marketplace.
+
+### Brand consistency
+- [x] Restore one authoritative Beimma palette: teal #38A3A5, deep teal #23676A, soft teal #E6F2EF, cream #F5F5DC and warm yellow #FFDA63.
+- [x] Remove legacy green primary tokens from the design guide and align key mobile browsing, price-filter, comparison and promotional controls to the brand palette.
+- [ ] Complete visual QA of all web and native screens, including product details, cart, checkout, order tracking, account, meal planner and staff workspace.
 
 ## Merged foundation on main
 
@@ -70,6 +75,20 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [ ] Add explicit catalogue conversion metadata for non-standard packs and operational units (e.g. tray-to-piece, bunch weights); no guessed conversions are applied.
 - [ ] Allow customers to mark pantry items they already have.
 - [ ] Review recipes, portion assumptions and household preferences with Beimma.
+
+### AI cooking and shopping assistant — not yet implemented
+- [ ] Restore the legacy **recipe suggestions from cart** experience: recommend 1–3 recipes from the authenticated customer's actual cart; distinguish ingredients already in the basket, additional catalogue items and items not listed.
+- [ ] Restore the legacy **smart shopping list and meal suggestor**: generate meal ideas and a grouped grocery list for 1–30 days, with servings, preferences, optional budget in KES and pantry items.
+- [ ] Add **Suggest my week** to the existing seven-day planner; AI suggestions must be reviewed and edited by the customer before saving.
+- [ ] Implement Gemini calls only on the server through authenticated Hono API endpoints; keep the API key out of web/mobile bundles and public environment variables.
+- [ ] Validate AI responses with schemas and rate limits; apply safe timeouts, request limits and graceful fallback when the AI provider is unavailable.
+- [ ] Match generated ingredients against the live Beimma catalogue, real product IDs, prices, sale units, pack sizes and stock; unresolved or incompatible matches must be clearly flagged.
+- [ ] Reuse deterministic measured-pack conversion helpers; do not guess tray, bunch, cup, handful or piece conversions.
+- [ ] Let customers select and confirm products before adding them to the cart; AI must never silently create products, claim stock or submit orders.
+- [ ] Capture dietary preferences and allergies only when supplied by the customer; use conservative allergen warnings and do not make unsupported allergen-free or medical claims.
+- [ ] Deliver the same AI meal and grocery features to web and Expo mobile through the shared API.
+- [ ] Add regression tests for cart ownership, recipe output validation, ingredient matching, pack conversions, allergy exclusions, model failure and cart-add revalidation.
+- [ ] Verify the legacy AI flow definitions from the earlier Beimma PWA archive are represented in the new API and UX. The old /ai page was a placeholder, and these AI flows are not present in the current feature branch.
 
 ### Local pickup and order fulfilment
 - [x] Pickup point schema and staff create/edit/activate/deactivate API.
@@ -157,7 +176,7 @@ A green CI result does not substitute for staging migration, secret configuratio
 - [ ] Landed-cost allocation and supplier performance reporting.
 - [ ] Recurring wholesale procurement and customer-specific price lists.
 - [ ] Credit terms, invoicing and organisation member roles.
-- [ ] USSD ordering using the same prices, stock and order lifecycle.
+- [ ] USSD ordering using the same prices, stock and order lifecycle (**deferred; excluded from the current product and release milestone**).
 - [ ] Nutrition/allergen data, dietary preferences and verified recipe content.
 - [ ] Pantry check and reusable household meal plans.
 
