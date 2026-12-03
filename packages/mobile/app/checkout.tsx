@@ -138,13 +138,19 @@ export default function CheckoutScreen() {
             json: { orderId, phoneNumber: mpesaPhone } as any,
           });
           const paymentPayload = await response.json() as any;
+          if (paymentPayload.status === "review_required") {
+            Alert.alert("M-Pesa needs checking", paymentPayload.error || "Safaricom may have received the M-Pesa request. Do not pay again until Beimma checks it.", [
+              { text: "View order", onPress: () => router.replace(`/track/${orderId}` as any) },
+            ]);
+            return;
+          }
           if (!response.ok) {
             Alert.alert("Order created", (paymentPayload.error || "M-Pesa could not start.") + " Your order remains available for cash on delivery.", [
               { text: "View order", onPress: () => router.replace(`/track/${orderId}` as any) },
             ]);
             return;
           }
-          Alert.alert("M-Pesa prompt sent", "Enter your M-Pesa PIN on your phone. Beimma will mark the order paid after Safaricom confirms it.", [
+          Alert.alert("M-Pesa prompt sent", paymentPayload.message || "Enter your M-Pesa PIN on your phone. Beimma will mark the order paid after Safaricom confirms it.", [
             { text: "View order", onPress: () => router.replace(`/track/${orderId}` as any) },
           ]);
           return;

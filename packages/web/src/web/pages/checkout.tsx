@@ -122,10 +122,12 @@ export default function CheckoutPage() {
             json: { orderId: data.order.id, phoneNumber: mpesaPhone } as any,
           });
           const payload = await response.json() as any;
-          if (!response.ok) {
+          if (payload.status === "review_required") {
+            window.alert(payload.error || "Safaricom may have received the M-Pesa request. Do not pay again until Beimma checks the transaction. The order is in manual review.");
+          } else if (!response.ok) {
             window.alert("Order #" + data.order.id + " was created, but M-Pesa could not start. It remains available for cash on delivery. " + (payload.error || ""));
           } else {
-            window.alert("M-Pesa prompt sent. Enter your M-Pesa PIN on your phone. Your order will show as paid after Safaricom confirms it.");
+            window.alert(payload.message || "M-Pesa prompt sent. Enter your M-Pesa PIN on your phone. Your order will show as paid after Safaricom confirms it.");
           }
         } catch {
           window.alert("Order #" + data.order.id + " was created, but Beimma could not contact M-Pesa. The order remains available for cash on delivery.");
