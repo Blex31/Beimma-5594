@@ -8,7 +8,8 @@ import {
   CheckCircle, Clock, Edit2, Trash2, Plus, Leaf, X, MapPin
 } from "lucide-react";
 
-const STATUS_COLORS: Record<string, string> = {\n  ready_for_pickup: "#0f766e",
+const STATUS_COLORS: Record<string, string> = {
+  ready_for_pickup: "#0f766e",
   pending: "#f59e0b", confirmed: "#3b82f6", preparing: "#f97316",
   out_for_delivery: "#8b5cf6", delivered: "#16a34a", cancelled: "#ef4444",
 };
