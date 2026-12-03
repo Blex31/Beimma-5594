@@ -45,6 +45,11 @@ jobs:
       - name: Install workspace dependencies
         run: bun install --linker hoisted
 
+      # Bun's root hoisted install can omit packages declared only by a nested
+      # workspace in CI. Explicitly install the Expo workspace before typechecking.
+      - name: Install mobile workspace dependencies
+        run: bun install --filter @template/mobile --linker hoisted
+
       - name: Typecheck Expo app
         working-directory: packages/mobile
         run: bun run typecheck
