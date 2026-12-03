@@ -128,9 +128,9 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
             }}
           >
             <View>
-              <Text style={{ color: "#B5DDDA", fontSize: 11 }}>Deliver to</Text>
-              <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>
-                Nairobi, Kenya 📍
+              <Text style={{ color: "#B5DDDA", fontSize: 11 }}>SHOPPING IN KENYA</Text>
+              <Text style={{ color: "white", fontSize: 14, fontWeight: "bold" }}>
+                Choose delivery or pickup at checkout
               </Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -152,18 +152,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                   </Text>
                 </View>
               )}
-              <View
-                style={{
-                  backgroundColor: "rgba(255,255,255,0.2)",
-                  borderRadius: 20,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                }}
-              >
-                <Text style={{ color: "white", fontSize: 11, fontWeight: "600" }}>
-                  ⚡ 30 min
-                </Text>
-              </View>
+
             </View>
           </View>
 
