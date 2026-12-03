@@ -15,7 +15,7 @@ import { business } from './routes/business';
 import { auth } from './auth';
 import { mealPlanner } from './routes/meal-planner';
 import { pickupPoints } from './routes/pickup-points';
-import { seed, runSeed } from './routes/seed';
+import { seed, ensureDefaultCategories } from './routes/seed';
 import { db, ensureTables } from './database';
 import * as schema from './database/schema';
 
