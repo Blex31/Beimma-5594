@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { requireStaffRoles } from "../staff-auth";
+import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 
 const DEFAULT_CATEGORIES = [
   { name: "Fruits", icon: "🍎", color: "#16a34a" },
@@ -114,6 +114,8 @@ export const seed = new Hono()
     }
     try {
       await runSeed();
+      const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+      await recordStaffAudit(actor, "demo_seed_executed", "demo_seed", null, { database: process.env.DATABASE_URL || "local" });
       return c.json({ message: "Demo catalogue seeded successfully." }, 200);
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : "Demo seeding failed." }, 409);

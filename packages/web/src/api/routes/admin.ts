@@ -24,7 +24,7 @@ export const admin = new Hono()
     const activeRiders = allRiders.filter(rider => rider.status !== "offline").length;
     return c.json({ totalOrders, totalRevenue, pendingOrders, deliveredOrders, totalProducts: allProducts.length, totalRiders: allRiders.length, activeRiders }, 200);
   })
-  .get("/orders", async (c) => {
+  .get("/orders", requireStaffRoles("owner", "admin", "fulfilment"), async (c) => {
     const allOrders = await db.select().from(schema.orders).orderBy(desc(schema.orders.createdAt));
     return c.json({ orders: allOrders }, 200);
   })
