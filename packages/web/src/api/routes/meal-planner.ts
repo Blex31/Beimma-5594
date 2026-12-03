@@ -86,13 +86,37 @@ const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"
 const SLOTS = ["lunch", "dinner"] as const;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const normalise = (value: string) => value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
-const unitAliases: Record<string, string> = { bunches: "bunch", pieces: "piece", litres: "litre", packs: "pack" };
-const sameUnit = (a: string, b: string) => (unitAliases[a.toLowerCase()] || a.toLowerCase()) === (unitAliases[b.toLowerCase()] || b.toLowerCase());
+const unitAliases: Record<string, string> = {
+  bunches: "bunch", pieces: "piece", litres: "litre", liter: "litre", liters: "litre", packs: "pack",
+};
+const canonicalUnit = (unit: string) => unitAliases[unit.trim().toLowerCase()] || unit.trim().toLowerCase();
+const sameUnit = (a: string, b: string) => canonicalUnit(a) === canonicalUnit(b);
 
 function roundedQuantity(value: number, unit: string) {
   return unit === "bunch" || unit === "piece" || unit === "pack"
     ? Math.ceil(value)
     : Number(value.toFixed(unit === "kg" ? 3 : 2));
+}
+
+function measuredPackSize(unit: string): { baseUnit: "kg" | "litre"; amount: number } | null {
+  const match = unit.trim().toLowerCase().replace(/\\s+/g, "").match(/^(\\d+(?:\\.\\d+)?)(g|kg|ml|l|litre|liter|litres|liters)$/);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const suffix = match[2];
+  if (suffix === "g") return { baseUnit: "kg", amount: amount / 1000 };
+  if (suffix === "kg") return { baseUnit: "kg", amount };
+  if (suffix === "ml") return { baseUnit: "litre", amount: amount / 1000 };
+  return { baseUnit: "litre", amount };
+}
+
+/** Returns the number of sale units needed to cover the recipe quantity. */
+function requiredProductUnits(productUnit: string, ingredientUnit: string, required: number): number | null {
+  if (sameUnit(productUnit, ingredientUnit)) return roundedQuantity(required, canonicalUnit(ingredientUnit));
+  const pack = measuredPackSize(productUnit);
+  const base = canonicalUnit(ingredientUnit);
+  if (!pack || pack.baseUnit !== base || !["kg", "litre"].includes(base)) return null;
+  return Math.ceil(required / pack.amount - 1e-9);
 }
 
 function validWeekStart(value: string) {
@@ -180,25 +204,34 @@ export const mealPlanner = new Hono()
       const quantity = roundedQuantity(item.quantity, item.unit);
       const terms = [item.name, ...(item.aliases || [])].map(normalise);
       const matches = products.filter((product) =>
-        terms.some((term) => normalise(product.name).includes(term) || term.includes(normalise(product.name))) &&
-        sameUnit(product.unit, item.unit)
+        terms.some((term) => normalise(product.name).includes(term) || term.includes(normalise(product.name)))
       );
-      const substituteMatches = (substitutions[item.id] || []).flatMap((term) =>
-        products.filter((product) => normalise(product.name).includes(normalise(term))).map((product) => ({
-          productId: product.id, name: product.name, unit: product.unit, stock: product.stock, price: product.price,
-        }))
+      const toChoice = (product: typeof schema.products.$inferSelect) => {
+        const orderQuantity = requiredProductUnits(product.unit, item.unit, quantity);
+        return orderQuantity === null ? null : {
+          id: product.id, productId: product.id, name: product.name, unit: product.unit,
+          price: product.price, stock: product.stock, orderQuantity,
+          canFulfil: product.stock >= orderQuantity,
+        };
+      };
+      const productChoices = matches.map(toChoice).filter((choice): choice is NonNullable<typeof choice> => choice !== null);
+      const substituteChoices = (substitutions[item.id] || []).flatMap((term) =>
+        products.filter((product) => normalise(product.name).includes(normalise(term)))
+          .map(toChoice).filter((choice): choice is NonNullable<typeof choice> => choice !== null)
       );
+      const dedupe = <T extends { id: number }>(values: T[]) =>
+        Array.from(new Map(values.map((value) => [value.id, value])).values());
+      const safeSubstitutions = dedupe(substituteChoices);
+      const hasSufficientDirect = productChoices.some((product) => product.canFulfil);
+      const hasSomeDirectStock = productChoices.some((product) => product.stock > 0);
       return {
         ingredientId: item.id, name: item.name, unit: item.unit, quantity, usedInMeals: item.mealCount,
-        availability: matches.some((product) => product.stock >= quantity) ? "in_stock" :
-          matches.some((product) => product.stock > 0) ? "low_stock" : matches.length ? "out_of_stock" : "not_listed",
-        products: matches.map((product) => ({
-          id: product.id, name: product.name, unit: product.unit, price: product.price, stock: product.stock,
-          availableQuantity: product.stock, canFulfil: product.stock >= quantity,
-        })),
-        substitutions: substituteMatches,
+        availability: hasSufficientDirect ? "in_stock" :
+          hasSomeDirectStock ? "low_stock" : productChoices.length ? "out_of_stock" : matches.length ? "unit_mismatch" : "not_listed",
+        products: dedupe(productChoices),
+        substitutions: safeSubstitutions,
       };
-    }).sort((a, b) => a.name.localeCompare(b.name));
+.sort((a, b) => a.name.localeCompare(b.name));
     return c.json({ weekStart, servings: saved.servings, items }, 200);
   })
   .post("/my-plan/add-to-cart", async (c) => {
