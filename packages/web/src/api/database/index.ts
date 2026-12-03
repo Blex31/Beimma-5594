@@ -1,4 +1,6 @@
 import { drizzle } from "drizzle-orm/libsql";
+import { and, eq } from "drizzle-orm";
+import { encryptIdentifier, isEncryptedIdentifier, isIdentifierEncryptionConfigured } from "../lib/data-protection";
 import { createClient } from "@libsql/client";
 import * as schema from "./schema";
 
@@ -324,6 +326,27 @@ export async function ensureTables() {
   const quoteColumns = new Set(quoteInfo.rows.map((row) => String(row.name)));
   if (!quoteColumns.has("customer_id")) {
     await client.execute("ALTER TABLE business_quote_requests ADD COLUMN customer_id TEXT REFERENCES customer_accounts(id)");
+  }
+
+  // Re-encrypt any legacy plaintext business identifiers once the deployment key
+  // is configured. Until then, staff responses remain masked by the admin API.
+  if (isIdentifierEncryptionConfigured()) {
+    await db.transaction(async (tx) => {
+      const identifiers = await tx.select({
+        id: schema.businessIdentifiers.id,
+        identifierValue: schema.businessIdentifiers.identifierValue,
+      }).from(schema.businessIdentifiers);
+      for (const identifier of identifiers) {
+        if (isEncryptedIdentifier(identifier.identifierValue)) continue;
+        const encryptedValue = encryptIdentifier(identifier.identifierValue);
+        await tx.update(schema.businessIdentifiers)
+          .set({ identifierValue: encryptedValue })
+          .where(and(
+            eq(schema.businessIdentifiers.id, identifier.id),
+            eq(schema.businessIdentifiers.identifierValue, identifier.identifierValue),
+          ));
+      }
+    });
   }
 }
 
