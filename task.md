@@ -52,7 +52,7 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Show unavailable/low-stock/not-listed ingredients and possible alternatives.
 - [x] Web planner lets the customer select matched products/substitutes before adding eligible items to cart.
 - [x] Native planner can add available matching products to cart.
-- [ ] Native planner needs per-ingredient substitute selection (web currently has the richer selector).
+- [x] Native planner lets households select an in-stock matching product or same-unit substitute per ingredient.
 - [ ] Improve product unit/pack-size conversions (e.g. bunch vs kg, tray vs piece, 500 ml vs litre).
 - [ ] Allow customers to mark pantry items they already have.
 - [ ] Review recipes, portion assumptions and household preferences with Beimma.
@@ -65,6 +65,8 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Checkout supports home delivery or local pickup on web and mobile.
 - [x] Pickup checkout requires a selected active location, future date and available slot.
 - [x] Pickup capacity rechecked during order creation.
+- [x] Database trigger is the final guard against concurrent pickup-slot overbooking.
+- [x] Staff cannot reduce future slot capacity below the busiest already-booked slot.
 - [x] Collection code generated for pickup orders.
 - [x] Staff order status transitions include Ready for collection.
 - [x] Staff confirm collection with the customer's code.
@@ -77,7 +79,11 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 
 ### Checkout and payments
 - [x] Authenticated order creation and saved-address ownership check.
-- [x] Server-side stock validation and decrement retained.
+- [x] Web checkout loads and creates only the signed-in customer’s saved addresses.
+- [x] Native checkout passes its persisted cart-session ID and uses account-owned delivery addresses.
+- [x] Server-side stock validation and conditional stock decrement are performed in the order transaction to prevent overselling.
+- [x] Promo-code usage is claimed atomically with the order so concurrent checkouts cannot exceed the configured use limit.
+- [x] Order status transitions use a conditional update to prevent duplicate cancellation/restocking from simultaneous staff actions.
 - [x] Delivery vs pickup fulfilment persisted on the order.
 - [x] Pickup orders do not incur the delivery fee or rider assignment.
 - [x] Checkout only advertises cash on delivery while it is the only enabled method.
