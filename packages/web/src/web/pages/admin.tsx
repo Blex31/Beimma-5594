@@ -16,7 +16,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 function AdminDashboard() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup" | "customers">("overview");
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false, wholesalePrice: "", reorderLevel: "0" });
   const [pickupDraft, setPickupDraft] = useState({ name: "", county: "", town: "", area: "", address: "", phone: "", capacityPerSlot: "20", instructions: "" });
@@ -49,6 +49,23 @@ function AdminDashboard() {
     queryKey: ["pickup-points"],
     queryFn: async () => (await api["pickup-points"].$get()).json(),
     enabled: activeTab === "pickup",
+  });
+  const customerAccountsQ = useQuery({
+    queryKey: ["admin-customer-accounts"],
+    queryFn: async () => (await api.admin["customer-accounts"].$get()).json(),
+    enabled: activeTab === "customers",
+  });
+  const updateCustomerAccount = useMutation({
+    mutationFn: async ({ id, approvalStatus, wholesaleEnabled }: { id: string; approvalStatus?: string; wholesaleEnabled?: boolean }) => {
+      const response = await api.admin["customer-accounts"][":id"].approval.$patch({
+        param: { id }, json: { approvalStatus, wholesaleEnabled } as any,
+      });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Organisation account could not be updated.");
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-customer-accounts"] }),
   });
 
   const updateOrderStatus = useMutation({
@@ -125,6 +142,7 @@ function AdminDashboard() {
     { key: "products", label: "Products", icon: <Package size={16} /> },
     { key: "riders", label: "Riders", icon: <Truck size={16} /> },
     { key: "pickup", label: "Pickup points", icon: <MapPin size={16} /> },
+    { key: "customers", label: "Business accounts", icon: <Users size={16} /> },
   ];
 
   return (
@@ -333,6 +351,39 @@ function AdminDashboard() {
           )}
 
           {/* Riders */}
+          {activeTab === "customers" && (
+            <div>
+              <h1 className="mb-2 text-2xl font-bold text-gray-900">Business & organisation accounts</h1>
+              <p className="mb-6 text-sm text-gray-500">Review traders, retailers, hotels, restaurants, schools and other organisations. Verification and wholesale pricing are separate decisions.</p>
+              {updateCustomerAccount.isError && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{(updateCustomerAccount.error as Error).message}</p>}
+              {customerAccountsQ.isLoading && <p className="py-8 text-sm text-slate-500">Loading organisation accounts…</p>}
+              <div className="space-y-3">
+                {(customerAccountsQ.data as any)?.accounts?.map((account:any)=><div key={account.id} className="rounded-2xl border border-slate-100 bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900">{account.businessName || "Unnamed organisation"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{account.organisationType || account.businessType || "Uncategorised"} · {account.legalForm || "Legal form not provided"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{account.fullName} · {account.email} · {account.phone}</p>
+                      <p className="mt-1 text-xs text-slate-500">{account.businessLocation || "Location not provided"} · {account.beimmaBusinessId || "No Beimma Business ID"}</p>
+                      {(account.identifiers || []).map((identifier:any)=><p key={identifier.id} className="mt-1 text-xs text-slate-600">{identifier.identifierType}: {identifier.identifierValue} ({identifier.verificationStatus})</p>)}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">{String(account.approvalStatus).replaceAll("_"," ")}</span>
+                      <span className={"rounded-full px-2 py-1 text-xs font-semibold "+(account.wholesaleEnabled?"bg-emerald-50 text-emerald-800":"bg-slate-100 text-slate-600")}>{account.wholesaleEnabled?"Trade pricing enabled":"Trade pricing off"}</span>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                    {account.approvalStatus !== "approved" && <button onClick={()=>updateCustomerAccount.mutate({id:account.id,approvalStatus:"approved"})} disabled={updateCustomerAccount.isPending} className="rounded-lg bg-[#23676A] px-3 py-2 text-xs font-semibold text-white">Approve organisation</button>}
+                    {account.approvalStatus !== "rejected" && <button onClick={()=>updateCustomerAccount.mutate({id:account.id,approvalStatus:"rejected"})} disabled={updateCustomerAccount.isPending} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">Reject</button>}
+                    {account.approvalStatus === "approved" && <button onClick={()=>updateCustomerAccount.mutate({id:account.id,wholesaleEnabled:!account.wholesaleEnabled})} disabled={updateCustomerAccount.isPending} className="rounded-lg border border-[#B5DDDA] px-3 py-2 text-xs font-semibold text-[#23676A]">{account.wholesaleEnabled?"Disable trade pricing":"Enable trade pricing"}</button>}
+                  </div>
+                </div>)}
+                {!(customerAccountsQ.data as any)?.accounts?.length && !customerAccountsQ.isLoading && <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No organisation accounts have registered yet.</div>}
+              </div>
+              <p className="mt-4 text-xs leading-5 text-slate-500">Approving a business does not automatically enable wholesale prices. Staff must explicitly turn on trade pricing after verifying the appropriate supporting details.</p>
+            </div>
+          )}
+
           {activeTab === "pickup" && (
             <div>
               <h1 className="mb-2 text-2xl font-bold text-gray-900">Pickup points</h1>
