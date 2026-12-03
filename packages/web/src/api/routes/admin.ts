@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, ne } from "drizzle-orm";
+import { maskKenyanPhone } from "../lib/mpesa";
 import { requireStaff, requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 
 const asText = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -116,6 +117,101 @@ export const admin = new Hono()
       approvalStatus: nextStatus, wholesaleEnabled: nextStatus === "approved" ? nextWholesale : false,
     });
     return c.json({ success: true, approvalStatus: nextStatus, wholesaleEnabled: nextStatus === "approved" ? nextWholesale : false }, 200);
+  })
+  .get("/payment-reviews", requireStaffRoles("owner", "admin"), async (c) => {
+    const rows = await db.select({
+      id: schema.paymentTransactions.id,
+      orderId: schema.paymentTransactions.orderId,
+      amount: schema.paymentTransactions.amount,
+      phoneNumber: schema.paymentTransactions.phoneNumber,
+      status: schema.paymentTransactions.status,
+      resultCode: schema.paymentTransactions.resultCode,
+      resultDescription: schema.paymentTransactions.resultDescription,
+      receiptNumber: schema.paymentTransactions.mpesaReceiptNumber,
+      createdAt: schema.paymentTransactions.createdAt,
+      updatedAt: schema.paymentTransactions.updatedAt,
+      orderStatus: schema.orders.status,
+      orderPaymentStatus: schema.orders.paymentStatus,
+      customerName: schema.customerAccounts.fullName,
+      customerEmail: schema.customerAccounts.email,
+    }).from(schema.paymentTransactions)
+      .innerJoin(schema.orders, eq(schema.orders.id, schema.paymentTransactions.orderId))
+      .leftJoin(schema.customerAccounts, eq(schema.customerAccounts.id, schema.orders.userId))
+      .where(eq(schema.paymentTransactions.status, "review_required"))
+      .orderBy(desc(schema.paymentTransactions.updatedAt))
+      .limit(100);
+    return c.json({ reviews: rows.map((row) => ({
+      ...row,
+      phoneNumber: maskKenyanPhone(row.phoneNumber),
+    })) }, 200);
+  })
+  .patch("/payment-reviews/:id/resolve", requireStaffRoles("owner", "admin"), async (c) => {
+    const id = c.req.param("id") || "";
+    if (!id) return c.json({ error: "Payment review not found." }, 404);
+    const body = await c.req.json().catch(() => null);
+    const decision = body?.decision === "paid" || body?.decision === "failed" ? body.decision : "";
+    const note = asText(body?.note).slice(0, 500);
+    const receiptNumber = asText(body?.receiptNumber).toUpperCase();
+    if (!decision) return c.json({ error: "Choose whether the payment is confirmed or failed." }, 400);
+    if (note.length < 8) return c.json({ error: "Add a reconciliation note of at least 8 characters." }, 400);
+    if (decision === "paid" && !/^[A-Z0-9]{6,20}$/.test(receiptNumber)) {
+      return c.json({ error: "Enter the M-Pesa receipt number verified in the Safaricom portal." }, 400);
+    }
+
+    let orderId: number | null = null;
+    await db.transaction(async (tx) => {
+      const [payment] = await tx.select().from(schema.paymentTransactions)
+        .where(eq(schema.paymentTransactions.id, id)).limit(1);
+      if (!payment || payment.status !== "review_required") throw new Error("PAYMENT_REVIEW_NOT_OPEN");
+      orderId = payment.orderId;
+      const [order] = await tx.select().from(schema.orders)
+        .where(eq(schema.orders.id, payment.orderId)).limit(1);
+      if (!order) throw new Error("PAYMENT_ORDER_NOT_FOUND");
+      if (decision === "paid" && order.status === "cancelled") throw new Error("CANCELLED_ORDER_PAYMENT");
+      if (order.paymentStatus === "paid") throw new Error("ORDER_ALREADY_PAID");
+
+      const [claimed] = await tx.update(schema.paymentTransactions).set({
+        status: decision,
+        ...(decision === "paid" ? { mpesaReceiptNumber: receiptNumber, paidAt: new Date(), resultCode: "0" } : { resultCode: "MANUAL_FAILED" }),
+        resultDescription: "Manually reconciled by authorised staff: " + note,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(schema.paymentTransactions.id, id),
+        eq(schema.paymentTransactions.status, "review_required"),
+      )).returning({ id: schema.paymentTransactions.id });
+      if (!claimed) throw new Error("PAYMENT_REVIEW_NOT_OPEN");
+
+      if (decision === "paid") {
+        const [updatedOrder] = await tx.update(schema.orders).set({
+          paymentMethod: "mpesa", paymentStatus: "paid", updatedAt: new Date(),
+        }).where(and(
+          eq(schema.orders.id, payment.orderId),
+          ne(schema.orders.status, "cancelled"),
+          ne(schema.orders.paymentStatus, "paid"),
+        )).returning({ id: schema.orders.id });
+        if (!updatedOrder) throw new Error("ORDER_ALREADY_PAID");
+      } else {
+        await tx.update(schema.orders).set({
+          paymentMethod: "mpesa_failed", paymentStatus: "failed", updatedAt: new Date(),
+        }).where(and(
+          eq(schema.orders.id, payment.orderId),
+          ne(schema.orders.paymentStatus, "paid"),
+        ));
+      }
+    }).catch((error) => {
+      const message = String(error);
+      if (message.includes("PAYMENT_REVIEW_NOT_OPEN")) throw new Error("PAYMENT_REVIEW_NOT_OPEN");
+      if (message.includes("PAYMENT_ORDER_NOT_FOUND")) throw new Error("PAYMENT_ORDER_NOT_FOUND");
+      if (message.includes("CANCELLED_ORDER_PAYMENT")) throw new Error("CANCELLED_ORDER_PAYMENT");
+      if (message.includes("ORDER_ALREADY_PAID")) throw new Error("ORDER_ALREADY_PAID");
+      throw error;
+    }).catch((error) => { throw error; });
+
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "mpesa_payment_manually_reconciled", "payment_transaction", id, {
+      orderId, decision, receiptNumber: decision === "paid" ? receiptNumber : undefined, note,
+    });
+    return c.json({ success: true, status: decision }, 200);
   })
   .get("/products", async (c) => {
     const products = await db.select().from(schema.products);
