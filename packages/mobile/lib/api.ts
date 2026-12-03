@@ -24,7 +24,7 @@ export async function hydrateApiSession(): Promise<void> {
 }
 
 const client = hc<AppType>(API_BASE_URL!, {
-  fetch: (input, init) => {
+  fetch: (input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
     if (!headers.has("Authorization")) {
