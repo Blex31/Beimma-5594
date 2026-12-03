@@ -28,7 +28,7 @@ export const admin = new Hono()
     const allOrders = await db.select().from(schema.orders).orderBy(desc(schema.orders.createdAt));
     return c.json({ orders: allOrders }, 200);
   })
-  .get("/business-quote-requests", async (c) => {
+  .get("/business-quote-requests", requireStaffRoles("owner", "admin", "procurement"), async (c) => {
     const requests = await db.select().from(schema.businessQuoteRequests).orderBy(desc(schema.businessQuoteRequests.createdAt));
     const enriched = await Promise.all(requests.map(async (request) => ({
       ...request,
@@ -36,7 +36,7 @@ export const admin = new Hono()
     })));
     return c.json({ requests: enriched }, 200);
   })
-  .patch("/business-quote-requests/:id/status", async (c) => {
+  .patch("/business-quote-requests/:id/status", requireStaffRoles("owner", "admin", "procurement"), async (c) => {
     const id = Number(c.req.param("id"));
     const body = await c.req.json();
     const status = typeof body?.status === "string" ? body.status : "";
@@ -46,6 +46,8 @@ export const admin = new Hono()
     const [existing] = await db.select().from(schema.businessQuoteRequests).where(eq(schema.businessQuoteRequests.id, id));
     if (!existing) return c.json({ error: "Quote request not found." }, 404);
     await db.update(schema.businessQuoteRequests).set({ status }).where(eq(schema.businessQuoteRequests.id, id));
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "business_quote_status_updated", "business_quote_request", id, { status });
     return c.json({ success: true }, 200);
   })
   .get("/customer-accounts", requireStaffRoles("owner", "admin"), async (c) => {
@@ -72,6 +74,8 @@ export const admin = new Hono()
     if (!identifier) return c.json({ error: "Business identifier not found." }, 404);
     await db.update(schema.businessIdentifiers).set({ verificationStatus: status })
       .where(eq(schema.businessIdentifiers.id, id));
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "business_identifier_verification_updated", "business_identifier", id, { status, customerId: identifier.customerId });
     return c.json({ success: true, verificationStatus: status }, 200);
   })
   .patch("/customer-accounts/:id/approval", requireStaffRoles("owner", "admin"), async (c) => {
@@ -105,6 +109,10 @@ export const admin = new Hono()
       wholesaleEnabled: nextStatus === "approved" ? nextWholesale : false,
       updatedAt: new Date(),
     }).where(eq(schema.customerAccounts.id, id));
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "organisation_account_updated", "customer_account", id, {
+      approvalStatus: nextStatus, wholesaleEnabled: nextStatus === "approved" ? nextWholesale : false,
+    });
     return c.json({ success: true, approvalStatus: nextStatus, wholesaleEnabled: nextStatus === "approved" ? nextWholesale : false }, 200);
   })
   .get("/products", async (c) => {
@@ -149,6 +157,8 @@ export const admin = new Hono()
       isFlashSale: body?.isFlashSale === true,
       isBestSeller: body?.isBestSeller === true,
     }).returning();
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "catalogue_product_created", "product", product?.id, { name: product?.name });
     return c.json({ product }, 201);
   })
   .patch("/products/:id", requireStaffRoles("owner", "admin"), async (c) => {
@@ -176,11 +186,16 @@ export const admin = new Hono()
     if (body?.isBestSeller !== undefined) allowed.isBestSeller = body.isBestSeller === true;
     // Stock is deliberately excluded: inventory changes only through receiving, sale, return or adjustment workflows.
     await db.update(schema.products).set(allowed).where(eq(schema.products.id, id));
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "catalogue_product_updated", "product", id, { fields: Object.keys(allowed) });
     return c.json({ success: true }, 200);
   })
   .delete("/products/:id", requireStaffRoles("owner", "admin"), async (c) => {
     const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid product id." }, 400);
+    const [existing] = await db.select({ name: schema.products.name }).from(schema.products).where(eq(schema.products.id, id)).limit(1);
     await db.delete(schema.products).where(eq(schema.products.id, id));
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "catalogue_product_deleted", "product", id, { name: existing?.name });
     return c.json({ success: true }, 200);
   });
