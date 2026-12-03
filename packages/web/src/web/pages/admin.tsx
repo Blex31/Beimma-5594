@@ -8,16 +8,18 @@ import {
   CheckCircle, Clock, Edit2, Trash2, Plus, Leaf, X
 } from "lucide-react";
 
-const STATUS_COLORS: Record<string, string> = {
+const STATUS_COLORS: Record<string, string> = {\n  ready_for_pickup: "#0f766e",
   pending: "#f59e0b", confirmed: "#3b82f6", preparing: "#f97316",
   out_for_delivery: "#8b5cf6", delivered: "#16a34a", cancelled: "#ef4444",
 };
 
 function AdminDashboard() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup">("overview");
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: "", price: "", originalPrice: "", unit: "kg", image: "", categoryId: "", description: "", isFeatured: false, isBestSeller: false, isFlashSale: false, wholesalePrice: "", reorderLevel: "0" });
+  const [pickupDraft, setPickupDraft] = useState({ name: "", county: "", town: "", area: "", address: "", phone: "", capacityPerSlot: "20", instructions: "" });
+  const [collectionCodes, setCollectionCodes] = useState<Record<number, string>>({});
 
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
@@ -42,10 +44,19 @@ function AdminDashboard() {
     queryFn: async () => (await api.riders.$get()).json(),
     enabled: activeTab === "riders",
   });
+  const pickupPointsQ = useQuery({
+    queryKey: ["pickup-points"],
+    queryFn: async () => (await api["pickup-points"].$get()).json(),
+    enabled: activeTab === "pickup",
+  });
 
   const updateOrderStatus = useMutation({
-    mutationFn: async ({ id, status }: { id: number; status: string }) => {
-      await api.orders[":id"].status.$patch({ param: { id: String(id) }, json: { status } });
+    mutationFn: async ({ id, status, collectionCode }: { id: number; status: string; collectionCode?: string }) => {
+      const response = await api.orders[":id"].status.$patch({ param: { id: String(id) }, json: { status, collectionCode } as any });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Order status could not be updated.");
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
@@ -85,11 +96,34 @@ function AdminDashboard() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["riders"] }),
   });
 
+  const createPickupPoint = useMutation({
+    mutationFn: async () => {
+      const response = await api["pickup-points"].$post({ json: { ...pickupDraft, capacityPerSlot: Number(pickupDraft.capacityPerSlot) } as any });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Pickup point could not be created.");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      setPickupDraft({ name: "", county: "", town: "", area: "", address: "", phone: "", capacityPerSlot: "20", instructions: "" });
+      queryClient.invalidateQueries({ queryKey: ["pickup-points"] });
+    },
+  });
+  const updatePickupPoint = useMutation({
+    mutationFn: async ({ id, isActive }: { id: number; isActive: boolean }) => {
+      const response = await api["pickup-points"][":id"].$patch({ param: { id: String(id) }, json: { isActive } });
+      if (!response.ok) throw new Error("Pickup point could not be updated.");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["pickup-points"] }),
+  });
+
   const TABS = [
     { key: "overview", label: "Overview", icon: <TrendingUp size={16} /> },
     { key: "orders", label: "Orders", icon: <ShoppingBag size={16} /> },
     { key: "products", label: "Products", icon: <Package size={16} /> },
     { key: "riders", label: "Riders", icon: <Truck size={16} /> },
+    { key: "pickup", label: "Pickup points", icon: <MapPin size={16} /> },
   ];
 
   return (
@@ -197,13 +231,18 @@ function AdminDashboard() {
                     <p className="font-bold text-sm" style={{ color: "#16a34a" }}>KES {order.total?.toFixed(0)}</p>
                     <select
                       value={order.status}
-                      onChange={e => updateOrderStatus.mutate({ id: order.id, status: e.target.value })}
+                      onChange={e => updateOrderStatus.mutate({ id: order.id, status: e.target.value, collectionCode: collectionCodes[order.id] })}
                       className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:border-green-500"
                     >
-                      {["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"].map(s => (
+                      {(order.fulfilmentType === "pickup"
+                        ? ["pending", "confirmed", "preparing", "ready_for_pickup", "delivered", "cancelled"]
+                        : ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"]).map(s => (
                         <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
                       ))}
                     </select>
+                    {order.fulfilmentType === "pickup" && order.status === "ready_for_pickup" && (
+                      <input aria-label={`Collection code for order ${order.id}`} value={collectionCodes[order.id] || ""} onChange={e=>setCollectionCodes(old=>({...old,[order.id]:e.target.value.toUpperCase()}))} placeholder="Collection code" maxLength={6} className="w-28 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-mono"/>
+                    )}
                     <Link to={`/track/${order.id}`}>
                       <button className="text-xs text-blue-600 hover:underline">View</button>
                     </Link>
@@ -293,6 +332,36 @@ function AdminDashboard() {
           )}
 
           {/* Riders */}
+          {activeTab === "pickup" && (
+            <div>
+              <h1 className="mb-2 text-2xl font-bold text-gray-900">Pickup points</h1>
+              <p className="mb-6 text-sm text-gray-500">Manage Beimma collection locations, their local areas and per-slot capacity.</p>
+              <div className="mb-6 rounded-2xl border border-slate-100 bg-white p-5">
+                <h2 className="mb-4 font-bold">Add a collection point</h2>
+                <form onSubmit={event=>{event.preventDefault();createPickupPoint.mutate();}} className="grid gap-3 sm:grid-cols-2">
+                  <input required placeholder="Pickup point name" value={pickupDraft.name} onChange={e=>setPickupDraft({...pickupDraft,name:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm"/>
+                  <input required placeholder="County" value={pickupDraft.county} onChange={e=>setPickupDraft({...pickupDraft,county:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm"/>
+                  <input required placeholder="Town" value={pickupDraft.town} onChange={e=>setPickupDraft({...pickupDraft,town:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm"/>
+                  <input placeholder="Estate / area" value={pickupDraft.area} onChange={e=>setPickupDraft({...pickupDraft,area:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm"/>
+                  <input required placeholder="Street address / landmark" value={pickupDraft.address} onChange={e=>setPickupDraft({...pickupDraft,address:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm sm:col-span-2"/>
+                  <input placeholder="Contact phone" value={pickupDraft.phone} onChange={e=>setPickupDraft({...pickupDraft,phone:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm"/>
+                  <input required type="number" min="1" max="1000" placeholder="Orders per slot" value={pickupDraft.capacityPerSlot} onChange={e=>setPickupDraft({...pickupDraft,capacityPerSlot:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm"/>
+                  <input placeholder="Collection instructions" value={pickupDraft.instructions} onChange={e=>setPickupDraft({...pickupDraft,instructions:e.target.value})} className="rounded-xl border px-3 py-2.5 text-sm sm:col-span-2"/>
+                  {createPickupPoint.isError && <p className="text-sm text-red-600 sm:col-span-2">{(createPickupPoint.error as Error).message}</p>}
+                  <button type="submit" disabled={createPickupPoint.isPending} className="rounded-xl bg-[#23676A] px-4 py-3 text-sm font-bold text-white sm:col-span-2 disabled:opacity-50">{createPickupPoint.isPending?"Saving…":"Add pickup point"}</button>
+                </form>
+              </div>
+              <div className="space-y-3">
+                {pickupPointsQ.isLoading && <p className="text-sm text-slate-500">Loading pickup points…</p>}
+                {(pickupPointsQ.data as any)?.pickupPoints?.map((point:any)=><div key={point.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-4">
+                  <div><p className="font-bold text-slate-900">{point.name}</p><p className="text-xs text-slate-500">{point.address}, {point.area ? point.area+", " : ""}{point.town}, {point.county}</p><p className="mt-1 text-xs text-slate-500">Capacity: {point.capacityPerSlot} orders per collection slot · {point.phone || "No phone added"}</p></div>
+                  <div className="flex items-center gap-2"><span className={"rounded-full px-2 py-1 text-xs font-semibold "+(point.isActive?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{point.isActive?"Active":"Inactive"}</span><button onClick={()=>updatePickupPoint.mutate({id:point.id,isActive:!point.isActive})} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold">{point.isActive?"Disable":"Activate"}</button></div>
+                </div>)}
+                {!(pickupPointsQ.data as any)?.pickupPoints?.length && !pickupPointsQ.isLoading && <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No pickup points are configured yet.</div>}
+              </div>
+            </div>
+          )}
+
           {activeTab === "riders" && (
             <div>
               <h1 className="text-2xl font-bold text-gray-900 mb-6">Riders</h1>
