@@ -5,6 +5,7 @@ import * as schema from "../database/schema";
 import { requireStaff } from "../staff-auth";
 
 const slots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
+const todayInKenya = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
 const clean = (value: unknown, max = 160) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
 function validDate(value: string) {
@@ -28,6 +29,7 @@ export const pickupPoints = new Hono()
     const id = Number(c.req.param("id"));
     const date = c.req.query("date") || "";
     if (!Number.isInteger(id) || id < 1 || !validDate(date)) return c.json({ error: "Choose a valid pickup point and collection date." }, 400);
+    if (date <= todayInKenya()) return c.json({ error: "Collection slots are available from tomorrow onwards." }, 400);
     const [point] = await db.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, id)).limit(1);
     if (!point || !point.isActive) return c.json({ error: "Pickup point is unavailable." }, 404);
     const bookings = await db.select({
@@ -63,17 +65,46 @@ export const pickupPoints = new Hono()
   .patch("/:id", requireStaff, async (c) => {
     const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid pickup point ID." }, 400);
+    const [current] = await db.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, id)).limit(1);
+    if (!current) return c.json({ error: "Pickup point not found." }, 404);
     const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object") return c.json({ error: "Enter pickup point updates." }, 400);
     const updates: Record<string, unknown> = {};
     for (const key of ["name", "county", "town", "area", "address", "phone", "instructions"] as const) {
-      if (body?.[key] !== undefined) updates[key] = clean(body[key], key === "address" ? 240 : 160) || null;
+      if (body[key] === undefined) continue;
+      const value = clean(body[key], key === "address" ? 240 : key === "instructions" ? 500 : 160);
+      if (["name", "county", "town", "address"].includes(key) && !value) {
+        return c.json({ error: key + " cannot be empty." }, 400);
+      }
+      updates[key] = value || null;
     }
-    if (body?.isActive !== undefined) updates.isActive = body.isActive === true;
-    if (body?.capacityPerSlot !== undefined) {
+    if (body.isActive !== undefined) {
+      if (typeof body.isActive !== "boolean") return c.json({ error: "isActive must be true or false." }, 400);
+      updates.isActive = body.isActive;
+    }
+    if (body.capacityPerSlot !== undefined) {
       const value = Number(body.capacityPerSlot);
       if (!Number.isInteger(value) || value < 1 || value > 1000) return c.json({ error: "Pickup slot capacity must be from 1 to 1,000." }, 400);
+      const activeBookings = await db.select({
+        pickupDate: schema.orders.pickupDate,
+        pickupSlot: schema.orders.pickupSlot,
+      }).from(schema.orders).where(and(
+        eq(schema.orders.pickupPointId, id),
+        ne(schema.orders.status, "cancelled")
+      ));
+      const upcomingCounts = new Map<string, number>();
+      for (const booking of activeBookings) {
+        if (!booking.pickupDate || booking.pickupDate < todayInKenya() || !booking.pickupSlot) continue;
+        const key = booking.pickupDate + "|" + booking.pickupSlot;
+        upcomingCounts.set(key, (upcomingCounts.get(key) || 0) + 1);
+      }
+      const busiest = Math.max(0, ...upcomingCounts.values());
+      if (value < busiest) {
+        return c.json({ error: "Capacity cannot be lower than " + busiest + " bookings already scheduled in an upcoming slot." }, 409);
+      }
       updates.capacityPerSlot = value;
     }
-    await db.update(schema.pickupPoints).set(updates).where(eq(schema.pickupPoints.id, id));
+    if (!Object.keys(updates).length) return c.json({ success: true }, 200);
+    await db.update(schema.pickupPoints).set(updates as any).where(eq(schema.pickupPoints.id, id));
     return c.json({ success: true }, 200);
   });
