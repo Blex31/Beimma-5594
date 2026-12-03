@@ -45,6 +45,9 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Enforce owner, admin, procurement, fulfilment and viewer roles across staff API groups.
 - [x] Add owner-only staff account creation, role assignment, activation/deactivation and recent audit-log UI.
 - [x] Record staff sign-ins/logouts, staff account changes, identifier verification, organisation approvals, wholesale entitlement changes, product changes, pickup-point changes and order status/collection handovers.
+- [x] Record supplier creation, purchase-order creation, goods-receipt quantities and rider availability changes in the audit log.
+- [x] Validate rider location updates for latitude/longitude/heading bounds; the Rider View shares actual browser coordinates only after explicit user permission.
+- [x] Restrict the staff order list to owner/admin/fulfilment roles; business quote contacts remain owner/admin/procurement only.
 - [x] Demo seed API requires both staff auth and explicit demo-seed environment flag.
 - [x] New database startup creates category scaffolding only; it no longer seeds fake products, prices, sample riders or sample addresses.
 
@@ -60,6 +63,7 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Native planner can add available matching products to cart.
 - [x] Native planner lets households select an in-stock matching product or same-unit substitute per ingredient.
 - [x] Convert known measured pack sizes between ingredient quantities and catalogue sale units (e.g. recipe kg to 500 g packs; recipe litres to 500 ml packs).
+- [x] Add Bun regression tests for measured pack conversion and delivery/pickup order-state transitions.
 - [ ] Add explicit catalogue conversion metadata for non-standard packs and operational units (e.g. tray-to-piece, bunch weights); no guessed conversions are applied.
 - [ ] Allow customers to mark pantry items they already have.
 - [ ] Review recipes, portion assumptions and household preferences with Beimma.
@@ -112,7 +116,7 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [ ] Add staff MFA, password reset and email invitation flow; staff users are currently created by an owner using a temporary password.
 - [ ] Add email/phone verification, password reset and abuse-resistant durable rate limiting.
 - [ ] Add staff member invites and business organisation multi-user management.
-- [ ] Add integration/unit tests for customer/staff auth, role enforcement, ownership, pricing, inventory, pickup capacity and status transitions.
+- [ ] Extend tests to customer/staff auth, role enforcement, ownership, pricing, inventory, purchase-receipt concurrency and pickup capacity.
 - [ ] Build Android and iOS previews and test on physical devices.
 - [ ] Configure production domain, monitoring, backups and production deployment.
 

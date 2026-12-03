@@ -97,7 +97,7 @@ Required operational values:
 
 The native app reads EXPO_PUBLIC_API_URL; the previous hard-coded preview URL has been removed. Set this variable in the Expo build/runtime environment before device builds.
 
-Staff access uses named database accounts and 12-hour sessions. Roles are owner, admin, procurement, fulfilment and viewer. The owner can create staff accounts, assign roles, activate/deactivate users and inspect the latest 100 audit events. Admin, procurement, rider, pickup, seed and order-status APIs enforce role-specific access; sensitive changes write staff audit records.
+Staff access uses named database accounts and 12-hour sessions. Roles are owner, admin, procurement, fulfilment and viewer. The owner can create staff accounts, assign roles, activate/deactivate users and inspect the latest 100 audit events. Admin, procurement, rider, pickup, seed and order-status APIs enforce role-specific access; sensitive changes write staff audit records. Procurement receiving rechecks outstanding quantities inside its transaction to prevent concurrent over-receipt. Rider View writes only browser-provided coordinates after explicit location permission; there is no simulated GPS feed.
 
 On the first API start, the application creates an owner only when there are no staff accounts and all three BEIMMA_BOOTSTRAP_ADMIN_* values are configured. After confirming that owner can sign in, remove those bootstrap values from the deployment environment. Do not leave the bootstrap password configured for ongoing runtime use. Staff self-registration is disabled. Staff password reset, MFA and invitation email delivery still need implementation.
 
@@ -111,6 +111,7 @@ The explicit /api/seed endpoint creates demo data only when an owner or administ
 
 GitHub Actions checks:
 - Web TypeScript check and production build.
+- Bun unit tests for pack-size conversion and order transition rules.
 - Expo TypeScript check and Expo Doctor.
 
 A passing CI run is not the same as a production release. Before launch:
