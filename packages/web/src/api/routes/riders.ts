@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq } from "drizzle-orm";
-import { requireStaffRoles } from "../staff-auth";
+import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 
 export const riders = new Hono()
   .use("*", requireStaffRoles("owner", "admin", "fulfilment"))
@@ -36,6 +36,11 @@ export const riders = new Hono()
   .patch("/:id/status", async (c) => {
     const riderId = parseInt(c.req.param("id"));
     const { status } = await c.req.json();
+    if (!["available", "busy", "offline"].includes(status)) return c.json({ error: "Choose available, busy or offline." }, 400);
+    const [rider] = await db.select().from(schema.riders).where(eq(schema.riders.id, riderId)).limit(1);
+    if (!rider) return c.json({ error: "Rider not found." }, 404);
     await db.update(schema.riders).set({ status }).where(eq(schema.riders.id, riderId));
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "rider_status_updated", "rider", riderId, { from: rider.status, to: status });
     return c.json({ success: true }, 200);
   });

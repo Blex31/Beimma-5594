@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { desc, eq } from "drizzle-orm";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { requireStaffRoles } from "../staff-auth";
+import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 
 const textValue = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const numberValue = (value: unknown) => Number(value);
@@ -26,6 +26,8 @@ export const procurement = new Hono()
       paymentTerms: textValue(body?.paymentTerms) || "cash_on_delivery",
       notes: textValue(body?.notes) || null,
     }).returning();
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "supplier_created", "supplier", supplier?.id, { name: supplier?.name });
     return c.json({ supplier }, 201);
   })
   .get("/purchase-orders", async (c) => {
@@ -83,6 +85,8 @@ export const procurement = new Hono()
       })));
       return created;
     });
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "purchase_order_created", "purchase_order", po.id, { poNumber, supplierId, lineCount: lines.length, totalCost: po.totalCost });
     return c.json({ purchaseOrder: po }, 201);
   })
   .post("/purchase-orders/:id/receive", async (c) => {
@@ -148,6 +152,14 @@ export const procurement = new Hono()
       await tx.update(schema.purchaseOrders).set({
         status: complete ? "received" : "partially_received", updatedAt: now,
       }).where(eq(schema.purchaseOrders.id, id));
+    });
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "goods_receipt_created", "goods_receipt", grnNumber, {
+      purchaseOrderId: id,
+      receivedBy,
+      acceptedQuantity: lines.reduce((sum, line) => sum + line.accepted, 0),
+      rejectedQuantity: lines.reduce((sum, line) => sum + line.rejected, 0),
+      lineCount: lines.length,
     });
     return c.json({ success: true, grnNumber }, 201);
   })
