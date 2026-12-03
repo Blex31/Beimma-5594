@@ -3,6 +3,7 @@ import { Home, Grid3x3, ShoppingCart, Package, User } from "lucide-react-native"
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { View, Text } from "react-native";
+import { GlobalSearchShell } from "../../components/GlobalSearchHeader";
 
 function CartTabIcon({ color, size }: { color: string; size: number }) {
   const sessionId = getSessionId();
@@ -26,27 +27,29 @@ function CartTabIcon({ color, size }: { color: string; size: number }) {
 
 export default function TabLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: "#38A3A5",
-        tabBarInactiveTintColor: "#9ca3af",
-        tabBarStyle: {
-          backgroundColor: "white",
-          borderTopWidth: 1,
-          borderTopColor: "#f3f4f6",
-          paddingTop: 4,
-          paddingBottom: 4,
-          height: 60,
-        },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: "600", marginTop: 2 },
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
-      <Tabs.Screen name="categories" options={{ title: "Categories", tabBarIcon: ({ color, size }) => <Grid3x3 color={color} size={size} /> }} />
-      <Tabs.Screen name="cart" options={{ title: "Cart", tabBarIcon: (props) => <CartTabIcon {...props} /> }} />
-      <Tabs.Screen name="orders" options={{ title: "Orders", tabBarIcon: ({ color, size }) => <Package color={color} size={size} /> }} />
-      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
-    </Tabs>
+    <GlobalSearchShell>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: "#38A3A5",
+          tabBarInactiveTintColor: "#9ca3af",
+          tabBarStyle: {
+            backgroundColor: "white",
+            borderTopWidth: 1,
+            borderTopColor: "#f3f4f6",
+            paddingTop: 4,
+            paddingBottom: 4,
+            height: 60,
+          },
+          tabBarLabelStyle: { fontSize: 10, fontWeight: "600", marginTop: 2 },
+        }}
+      >
+        <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
+        <Tabs.Screen name="categories" options={{ title: "Categories", tabBarIcon: ({ color, size }) => <Grid3x3 color={color} size={size} /> }} />
+        <Tabs.Screen name="cart" options={{ title: "Cart", tabBarIcon: (props) => <CartTabIcon {...props} /> }} />
+        <Tabs.Screen name="orders" options={{ title: "Orders", tabBarIcon: ({ color, size }) => <Package color={color} size={size} /> }} />
+        <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
+      </Tabs>
+    </GlobalSearchShell>
   );
 }

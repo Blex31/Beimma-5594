@@ -1,17 +1,28 @@
 import { Link, useLocation } from "wouter";
 import { ShoppingCart, MapPin, Search, Menu, X, Leaf, Heart } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
-import { getStoredCustomer, subscribeToCustomerChanges, type CustomerProfile } from "../lib/customer-auth";
+import { useCustomerMode } from "../lib/customer-mode";
 
 export function Navbar() {
   const [location, navigate] = useLocation();
   const [search, setSearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [customer, setCustomer] = useState<CustomerProfile | null>(() => getStoredCustomer());
-  useEffect(() => subscribeToCustomerChanges(() => setCustomer(getStoredCustomer())), []);
+  const { mode, setMode } = useCustomerMode();
   const sessionId = typeof window !== "undefined" ? getSessionId() : "default";
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const wishlist = useQuery({
     queryKey: ["wishlist", sessionId],
@@ -26,11 +37,40 @@ export function Navbar() {
     refetchInterval: 3000,
   });
 
+  const productsQuery = useQuery({
+    queryKey: ["products", "navbar-search"],
+    queryFn: async () => (await api.products.$get({ query: {} })).json(),
+    staleTime: 60000,
+  });
+
+  const liveMatches = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return [];
+    const list = productsQuery.data?.products || [];
+    return list
+      .filter(
+        (p: any) =>
+          p.name.toLowerCase().includes(term) ||
+          (p.categoryName || "").toLowerCase().includes(term) ||
+          (p.description || "").toLowerCase().includes(term)
+      )
+      .slice(0, 6);
+  }, [search, productsQuery.data]);
+
   const cartCount = cart.data?.items?.reduce((sum: number, i: any) => sum + i.quantity, 0) || 0;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (search.trim()) navigate(`/products?search=${encodeURIComponent(search)}`);
+    setSearchFocused(false);
+    if (search.trim()) navigate(`/products?search=${encodeURIComponent(search.trim())}`);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setSearchFocused(true);
+    if (location.startsWith("/products")) {
+      navigate(value.trim() ? `/products?search=${encodeURIComponent(value.trim())}` : "/products");
+    }
   };
 
   return (
@@ -48,22 +88,78 @@ export function Navbar() {
           </Link>
 
           {/* Search */}
-          <form onSubmit={handleSearch} className="flex-1 max-w-md hidden sm:block">
-            <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search fresh produce..."
-                className="w-full pl-9 pr-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:border-[#38A3A5] text-sm bg-gray-50 focus:bg-white transition-all"
-              />
-            </div>
-          </form>
+          <div ref={searchBoxRef} className="relative flex-1 max-w-md hidden sm:block">
+            <form onSubmit={handleSearch}>
+              <div className="relative">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={e => handleSearchChange(e.target.value)}
+                  placeholder="Search fresh produce or category..."
+                  className="w-full pl-9 pr-8 py-2 rounded-full border border-gray-200 focus:outline-none focus:border-[#38A3A5] text-sm bg-gray-50 focus:bg-white transition-all"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => handleSearchChange("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </form>
+
+            {searchFocused && search.trim().length > 0 && !location.startsWith("/products") && (
+              <div className="absolute left-0 right-0 top-full mt-2 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-50">
+                {liveMatches.length === 0 ? (
+                  <p className="px-4 py-3 text-xs text-gray-500">No matching produce found</p>
+                ) : (
+                  <div>
+                    {liveMatches.map((item: any) => (
+                      <Link
+                        key={item.id}
+                        to={`/products/${item.id}`}
+                        onClick={() => setSearchFocused(false)}
+                      >
+                        <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-b-0">
+                          <img
+                            src={item.image || "https://images.unsplash.com/photo-1542838132-92c53300491e?w=80&h=80&fit=crop"}
+                            alt={item.name}
+                            className="h-9 w-9 rounded-lg object-cover bg-gray-100 flex-shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
+                            <p className="text-xs text-gray-400">
+                              {item.categoryName ? `${item.categoryName} · ` : ""}per {item.unit}
+                            </p>
+                          </div>
+                          <span className="text-xs font-bold text-[#23676A]">KES {item.price}</span>
+                        </div>
+                      </Link>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchFocused(false);
+                        navigate(`/products?search=${encodeURIComponent(search.trim())}`);
+                      }}
+                      className="w-full bg-[#E6F2EF] px-4 py-2 text-xs font-semibold text-[#23676A] hover:bg-[#d5ebe6]"
+                    >
+                      View all results for "{search.trim()}"
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Right */}
           <div className="flex items-center gap-3">
-            <Link to={customer ? "/profile" : "/signup"}><button className="hidden md:inline-flex rounded-full border border-[#B5DDDA] bg-[#E6F2EF] px-3 py-2 text-xs font-semibold text-[#23676A]">{customer ? (customer.accountType === "mama_mboga" ? "My business account" : "My retail account") : "Sign up / Sign in"}</button></Link>
+            <button onClick={() => setMode(mode === "retail" ? "mama_mboga" : "retail")} className="hidden md:inline-flex rounded-full border border-[#B5DDDA] bg-[#E6F2EF] px-3 py-2 text-xs font-semibold text-[#23676A]">{mode === "retail" ? "Shopping for home" : "Shopping for my shop"}</button>
             <Link to="/orders">
               <button className="hidden sm:flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#23676A] transition-colors font-medium">
                 <MapPin size={16} />
@@ -101,8 +197,8 @@ export function Navbar() {
                 <input
                   type="text"
                   value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder="Search fresh produce..."
+                  onChange={e => handleSearchChange(e.target.value)}
+                  placeholder="Search fresh produce or category..."
                   className="w-full pl-9 pr-4 py-2.5 rounded-full border border-gray-200 focus:outline-none focus:border-[#38A3A5] text-sm"
                 />
               </div>
@@ -110,7 +206,7 @@ export function Navbar() {
             <div className="flex gap-4 px-1">
               <Link to="/products"><span className="text-sm font-medium text-gray-700">Products</span></Link>
               <Link to="/profile"><span className="text-sm font-medium text-gray-700">Saved</span></Link>
-              <Link to={customer ? "/profile" : "/signup"}><span className="text-sm font-medium text-[#23676A]">{customer ? "My account" : "Sign up / Sign in"}</span></Link>
+              <button onClick={() => setMode(mode === "retail" ? "mama_mboga" : "retail")} className="text-sm font-medium text-[#23676A]">{mode === "retail" ? "Shop for my business" : "Shop for home"}</button>
               <Link to="/orders"><span className="text-sm font-medium text-gray-700">Orders</span></Link>
               <Link to="/admin"><span className="text-sm font-medium text-gray-700">Admin</span></Link>
             </div>

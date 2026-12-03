@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, ScrollView, Alert } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Alert, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
@@ -49,9 +49,9 @@ export default function ProfileScreen() {
   const customer = getCustomerProfile();
 
   const { data: ordersData } = useQuery({
-    queryKey: ["orders", sessionId],
+    queryKey: ["orders", "guest"],
     queryFn: async () => {
-      const res = await api.orders.$get({ query: { sessionId } });
+      const res = await api.orders.$get({ query: { userId: "guest" } });
       return res.json();
     },
   });
@@ -64,8 +64,16 @@ export default function ProfileScreen() {
     },
   });
 
-  const orders = (ordersData as any) ?? [];
-  const promos = (promosData as any) ?? [];
+  const orders = Array.isArray((ordersData as any)?.orders)
+    ? (ordersData as any).orders
+    : Array.isArray(ordersData)
+    ? ordersData
+    : [];
+  const promos = Array.isArray((promosData as any)?.promos)
+    ? (promosData as any).promos
+    : Array.isArray(promosData)
+    ? promosData
+    : [];
   const delivered = orders.filter((o: any) => o.status === "delivered").length;
   const active = orders.filter((o: any) => !["delivered", "cancelled"].includes(o.status)).length;
 
@@ -90,7 +98,21 @@ export default function ProfileScreen() {
                 <Text style={{ fontSize: 12, fontWeight: "bold", color: customer.approvalStatus === "approved" ? "#23676A" : "#92400e" }}>{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : "Business account pending review"}</Text>
                 <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#6b7280" }}>Beimma reviews business details before approved business pricing is enabled.</Text>
               </View>}
-              <TouchableOpacity onPress={() => Alert.alert("Sign out", "Are you sure you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => { clearCustomerSession(); setCustomerAccountType(null); router.replace("/auth" as any); } }])} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
+              <TouchableOpacity onPress={() => {
+                const performSignOut = () => {
+                  clearCustomerSession();
+                  setCustomerAccountType(null);
+                  router.replace("/auth" as any);
+                };
+                if (Platform.OS === "web") {
+                  performSignOut();
+                } else {
+                  Alert.alert("Sign out", "Are you sure you want to sign out?", [
+                    { text: "Cancel", style: "cancel" },
+                    { text: "Sign out", style: "destructive", onPress: performSignOut },
+                  ]);
+                }
+              }} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ fontSize: 13, fontWeight: "600", color: "#334155" }}>Sign out</Text>
               </TouchableOpacity>
             </> : <>
@@ -142,7 +164,7 @@ export default function ProfileScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: "600", color: "#111827" }}>
-                    {promo.discountType === "percentage"
+                    {promo.discountType === "percent" || promo.discountType === "percentage"
                       ? `${promo.discountValue}% off`
                       : `KES ${promo.discountValue} off`}
                   </Text>

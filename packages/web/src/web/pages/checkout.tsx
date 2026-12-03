@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
 import { Layout } from "../components/Layout";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { MapPin, Tag, Clock, Plus, CheckCircle, X } from "lucide-react";
 
@@ -20,7 +20,7 @@ export default function CheckoutPage() {
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [newAddress, setNewAddress] = useState({ label: "Home", street: "", city: "Nairobi", area: "" });
 
-  const { data: cartData } = useQuery({
+  const { data: cartData, isLoading: cartLoading } = useQuery({
     queryKey: ["cart", sessionId],
     queryFn: async () => (await api.cart[":sessionId"].$get({ param: { sessionId } })).json(),
   });
@@ -28,13 +28,15 @@ export default function CheckoutPage() {
   const { data: addrData, refetch: refetchAddresses } = useQuery({
     queryKey: ["addresses"],
     queryFn: async () => (await api.addresses.$get({ query: { userId: "guest" } })).json(),
-    onSuccess: (data: any) => {
-      if (!selectedAddress && data.addresses?.length > 0) {
-        const def = data.addresses.find((a: any) => a.isDefault) || data.addresses[0];
-        setSelectedAddress(def.id);
-      }
-    },
-  } as any);
+  });
+
+  useEffect(() => {
+    const list = addrData?.addresses;
+    if (!selectedAddress && list && list.length > 0) {
+      const def = list.find((a: any) => a.isDefault) || list[0];
+      setSelectedAddress(def.id);
+    }
+  }, [addrData, selectedAddress]);
 
   const addAddress = useMutation({
     mutationFn: async () => {
@@ -55,7 +57,11 @@ export default function CheckoutPage() {
           userId: "guest",
         },
       });
-      return res.json();
+      const payload = await res.json();
+      if (!res.ok || !("order" in payload) || !payload.order) {
+        throw new Error(("error" in payload && payload.error) || "Could not place your order.");
+      }
+      return payload;
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["cart", sessionId] });
@@ -83,9 +89,20 @@ export default function CheckoutPage() {
   const total = subtotal + deliveryFee - discount;
   const addresses = addrData?.addresses || [];
 
-  if (items.length === 0) {
-    navigate("/cart");
-    return null;
+  useEffect(() => {
+    if (!cartLoading && items.length === 0) {
+      navigate("/cart");
+    }
+  }, [cartLoading, items.length, navigate]);
+
+  if (cartLoading || items.length === 0) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center py-20">
+          <div className="w-8 h-8 rounded-full border-2 border-[#38A3A5] border-t-transparent animate-spin" />
+        </div>
+      </Layout>
+    );
   }
 
   return (
@@ -261,6 +278,11 @@ export default function CheckoutPage() {
                 </span>
               ) : "Place Order"}
             </button>
+            {placeOrder.isError && (
+              <p className="mt-3 rounded-xl bg-red-50 p-2.5 text-center text-xs text-red-600">
+                {(placeOrder.error as Error).message}
+              </p>
+            )}
             {!selectedAddress && (
               <p className="text-xs text-center text-gray-400 mt-2">Please select a delivery address</p>
             )}

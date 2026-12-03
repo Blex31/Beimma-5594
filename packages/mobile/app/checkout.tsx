@@ -47,16 +47,16 @@ export default function CheckoutScreen() {
   const deliveryFee = subtotal >= 1000 ? 0 : 50;
 
   const promoDiscount = appliedPromo
-    ? appliedPromo.discountType === "percentage"
+    ? appliedPromo.discountType === "percent" || appliedPromo.discountType === "percentage"
       ? Math.round(subtotal * appliedPromo.discountValue / 100)
       : Math.min(appliedPromo.discountValue, subtotal)
     : 0;
 
-  const total = subtotal + deliveryFee - promoDiscount;
+  const total = Math.max(0, subtotal + deliveryFee - promoDiscount);
 
   const applyPromo = useMutation({
     mutationFn: async () => {
-      const res = await api.promos.validate.$post({ json: { code: promoCode, orderTotal: subtotal } });
+      const res = await (api.promos.validate as any).$post({ json: { code: promoCode, subtotal } });
       return res.json();
     },
     onSuccess: (data: any) => {
@@ -81,15 +81,19 @@ export default function CheckoutScreen() {
           promoCode: appliedPromo ? promoCode : undefined,
         },
       });
-      return res.json();
+      const payload = await res.json();
+      if (!res.ok || !payload?.order?.id) {
+        throw new Error(payload?.error || "Could not place order. Please try again.");
+      }
+      return payload;
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["cart", sessionId] });
-      queryClient.invalidateQueries({ queryKey: ["orders", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["orders", "guest"] });
       const orderId = data.order?.id ?? data.id;
       router.replace(`/track/${orderId}` as any);
     },
-    onError: () => Alert.alert("Error", "Could not place order. Please try again."),
+    onError: (err: Error) => Alert.alert("Order Error", err.message || "Could not place order. Please try again."),
   });
 
   if (isLoading) {

@@ -6,13 +6,24 @@ import { useRouter } from "expo-router";
 import { Package, MapPin, RotateCcw, ChevronRight, Clock } from "lucide-react-native";
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  pending:    { label: "Pending",    color: "#d97706", bg: "#fef3c7" },
-  confirmed:  { label: "Confirmed",  color: "#2563eb", bg: "#dbeafe" },
-  picking:    { label: "Picking",    color: "#7c3aed", bg: "#ede9fe" },
-  on_the_way: { label: "On the way", color: "#0891b2", bg: "#cffafe" },
-  delivered:  { label: "Delivered",  color: "#38A3A5", bg: "#E6F2EF" },
-  cancelled:  { label: "Cancelled",  color: "#dc2626", bg: "#fee2e2" },
+  pending:          { label: "Pending",    color: "#d97706", bg: "#fef3c7" },
+  confirmed:        { label: "Confirmed",  color: "#2563eb", bg: "#dbeafe" },
+  preparing:        { label: "Preparing",  color: "#7c3aed", bg: "#ede9fe" },
+  picking:          { label: "Preparing",  color: "#7c3aed", bg: "#ede9fe" },
+  out_for_delivery: { label: "On the way", color: "#0891b2", bg: "#cffafe" },
+  on_the_way:       { label: "On the way", color: "#0891b2", bg: "#cffafe" },
+  delivered:        { label: "Delivered",  color: "#38A3A5", bg: "#E6F2EF" },
+  cancelled:        { label: "Cancelled",  color: "#dc2626", bg: "#fee2e2" },
 };
+
+function safeParse<T = any>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 function OrderCard({ order }: { order: any }) {
   const router = useRouter();
@@ -42,6 +53,9 @@ function OrderCard({ order }: { order: any }) {
     return d.toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
   };
 
+  const addrObj = safeParse(order.addressSnapshot);
+  const displayAddress = order.deliveryAddress || (addrObj ? `${addrObj.street}${addrObj.area ? `, ${addrObj.area}` : addrObj.city ? `, ${addrObj.city}` : ""}` : "");
+
   return (
     <View style={{
       backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 12,
@@ -65,11 +79,14 @@ function OrderCard({ order }: { order: any }) {
 
       {/* Items preview */}
       <View style={{ backgroundColor: "#f9fafb", borderRadius: 10, padding: 10, marginBottom: 12 }}>
-        {(order.items ?? []).slice(0, 3).map((item: any, i: number) => (
-          <Text key={i} style={{ fontSize: 13, color: "#374151", marginBottom: 2 }} numberOfLines={1}>
-            {item.quantity}x {item.product?.name ?? `Product #${item.productId}`}
-          </Text>
-        ))}
+        {(order.items ?? []).slice(0, 3).map((item: any, i: number) => {
+          const snap = safeParse(item.productSnapshot);
+          return (
+            <Text key={i} style={{ fontSize: 13, color: "#374151", marginBottom: 2 }} numberOfLines={1}>
+              {item.quantity}x {snap?.name ?? item.product?.name ?? `Product #${item.productId}`}
+            </Text>
+          );
+        })}
         {(order.items?.length ?? 0) > 3 && (
           <Text style={{ fontSize: 12, color: "#9ca3af" }}>
             +{order.items.length - 3} more items
@@ -78,14 +95,14 @@ function OrderCard({ order }: { order: any }) {
       </View>
 
       {/* Address */}
-      {order.deliveryAddress && (
+      {displayAddress ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
           <MapPin size={13} color="#9ca3af" />
           <Text style={{ fontSize: 12, color: "#6b7280", flex: 1 }} numberOfLines={1}>
-            {order.deliveryAddress}
+            {displayAddress}
           </Text>
         </View>
-      )}
+      ) : null}
 
       {/* Total */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -130,19 +147,22 @@ function OrderCard({ order }: { order: any }) {
 }
 
 export default function OrdersScreen() {
-  const sessionId = getSessionId();
   const router = useRouter();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["orders", sessionId],
+    queryKey: ["orders", "guest"],
     queryFn: async () => {
-      const res = await api.orders.$get({ query: { sessionId } });
+      const res = await api.orders.$get({ query: { userId: "guest" } });
       return res.json();
     },
     refetchInterval: 15000, // Poll for status updates
   });
 
-  const orders = (data as any) ?? [];
+  const orders = Array.isArray((data as any)?.orders)
+    ? (data as any).orders
+    : Array.isArray(data)
+    ? data
+    : [];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>

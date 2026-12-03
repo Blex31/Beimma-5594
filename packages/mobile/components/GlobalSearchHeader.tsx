@@ -112,10 +112,10 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#f9fafb" }}>
-      {/* Persistent Global Green Header */}
+      {/* Persistent Global Header */}
       <SafeAreaView
         edges={["top", "left", "right"]}
-        style={{ backgroundColor: "#16a34a", zIndex: 60 }}
+        style={{ backgroundColor: "#38A3A5", zIndex: 60 }}
         onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
       >
         <View style={{ paddingHorizontal: 16, paddingBottom: 14, paddingTop: 6 }}>
@@ -128,7 +128,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
             }}
           >
             <View>
-              <Text style={{ color: "#bbf7d0", fontSize: 11 }}>Deliver to</Text>
+              <Text style={{ color: "#B5DDDA", fontSize: 11 }}>Deliver to</Text>
               <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>
                 Nairobi, Kenya 📍
               </Text>
@@ -248,7 +248,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                     paddingHorizontal: 12,
                     paddingVertical: 6,
                     borderRadius: 20,
-                    backgroundColor: selectedCategoryId === null ? "#16a34a" : "#f3f4f6",
+                    backgroundColor: selectedCategoryId === null ? "#38A3A5" : "#f3f4f6",
                   }}
                 >
                   <Text
@@ -276,7 +276,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                         paddingHorizontal: 12,
                         paddingVertical: 6,
                         borderRadius: 20,
-                        backgroundColor: active ? "#16a34a" : "#f3f4f6",
+                        backgroundColor: active ? "#38A3A5" : "#f3f4f6",
                       }}
                     >
                       <Text style={{ fontSize: 12 }}>{cat.icon}</Text>
@@ -308,7 +308,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
             </View>
           ) : productsLoading && allProducts.length === 0 ? (
             <View style={{ padding: 40, alignItems: "center" }}>
-              <ActivityIndicator size="large" color="#16a34a" />
+              <ActivityIndicator size="large" color="#38A3A5" />
             </View>
           ) : (
             <FlatList
@@ -330,7 +330,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                     {isOffline ? " (cached offline)" : ""}
                   </Text>
                   <TouchableOpacity onPress={closeSearch}>
-                    <Text style={{ fontSize: 12, color: "#16a34a", fontWeight: "600" }}>
+                    <Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "600" }}>
                       Done
                     </Text>
                   </TouchableOpacity>
@@ -391,13 +391,13 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                         {catName && (
                           <View
                             style={{
-                              backgroundColor: "#dcfce7",
+                              backgroundColor: "#E6F2EF",
                               borderRadius: 12,
                               paddingHorizontal: 8,
                               paddingVertical: 2,
                             }}
                           >
-                            <Text style={{ fontSize: 10, color: "#15803d", fontWeight: "600" }}>
+                            <Text style={{ fontSize: 10, color: "#23676A", fontWeight: "600" }}>
                               {catName}
                             </Text>
                           </View>
@@ -406,7 +406,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                       </View>
                     </View>
                     <View style={{ alignItems: "flex-end", gap: 6 }}>
-                      <Text style={{ fontSize: 13, fontWeight: "bold", color: "#16a34a" }}>
+                      <Text style={{ fontSize: 13, fontWeight: "bold", color: "#38A3A5" }}>
                         KES {item.price}
                       </Text>
                       {!isOffline && (
@@ -420,7 +420,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                             width: 28,
                             height: 28,
                             borderRadius: 14,
-                            backgroundColor: isAdded ? "#15803d" : "#16a34a",
+                            backgroundColor: isAdded ? "#23676A" : "#38A3A5",
                             alignItems: "center",
                             justifyContent: "center",
                           }}

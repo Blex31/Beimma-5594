@@ -22,14 +22,18 @@ export default function ProductDetailScreen() {
     enabled: !!id,
   });
 
-  const product = (data as any)?.product ?? data;
+  const product = (data as any)?.product ?? null;
 
   const addToCart = useMutation({
     mutationFn: async () => {
-      await (api.cart[":sessionId"] as any).$post({
+      const res = await (api.cart[":sessionId"] as any).$post({
         param: { sessionId },
         json: { productId: Number(id), quantity: qty },
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Could not add item to cart.");
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart", sessionId] });
@@ -37,6 +41,9 @@ export default function ProductDetailScreen() {
         { text: "Continue Shopping", style: "cancel" },
         { text: "View Cart", onPress: () => router.push("/(tabs)/cart" as any) },
       ]);
+    },
+    onError: (err: Error) => {
+      Alert.alert("Unavailable", err.message);
     },
   });
 
@@ -61,6 +68,8 @@ export default function ProductDetailScreen() {
     );
   }
 
+  const inStock = product.inStock !== undefined ? Boolean(product.inStock) : Number(product.stock ?? 0) > 0;
+  const categoryLabel = product.categoryName || product.category || "Produce";
   const quantityStep = /kg|litre|liter/i.test(product.unit || "") ? 0.5 : 1;
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -106,9 +115,9 @@ export default function ProductDetailScreen() {
           {/* Category badge */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <View style={{ backgroundColor: "#E6F2EF", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "500" }}>{product.category}</Text>
+              <Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "500" }}>{categoryLabel}</Text>
             </View>
-            {!product.inStock && (
+            {!inStock && (
               <View style={{ backgroundColor: "#fee2e2", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}>
                 <Text style={{ fontSize: 12, color: "#dc2626", fontWeight: "500" }}>Out of Stock</Text>
               </View>
@@ -164,7 +173,7 @@ export default function ProductDetailScreen() {
       </ScrollView>
 
       {/* Bottom bar */}
-      {product.inStock && (
+      {inStock && (
         <View style={{
           position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: "white",
           padding: 16, flexDirection: "row", alignItems: "center", gap: 12,

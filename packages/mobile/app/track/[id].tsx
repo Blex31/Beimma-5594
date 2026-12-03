@@ -10,14 +10,22 @@ const { width: SCREEN_W } = Dimensions.get("window");
 const MAP_H = 220;
 
 const STATUS_STEPS = [
-  { key: "pending",    icon: "🛒", label: "Order Placed" },
-  { key: "confirmed", icon: "✅", label: "Confirmed" },
-  { key: "picking",   icon: "📦", label: "Picking Items" },
-  { key: "on_the_way",icon: "🚴", label: "On the Way" },
-  { key: "delivered", icon: "🎉", label: "Delivered!" },
+  { key: "confirmed",        icon: "✅", label: "Order Confirmed" },
+  { key: "preparing",        icon: "📦", label: "Preparing Order" },
+  { key: "out_for_delivery", icon: "🚴", label: "Out for Delivery" },
+  { key: "delivered",        icon: "🎉", label: "Delivered!" },
 ];
 
-const STATUS_ORDER = ["pending", "confirmed", "picking", "on_the_way", "delivered"];
+const STATUS_ORDER = ["confirmed", "preparing", "out_for_delivery", "delivered"];
+
+function safeParse<T = any>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 interface RiderPos { x: number; y: number }
 
@@ -150,9 +158,14 @@ export default function TrackScreen() {
     },
   });
 
-  const order = (data as any)?.order ?? data;
-  const status = order?.status ?? "pending";
-  const currentIdx = STATUS_ORDER.indexOf(status);
+  const order = (data as any)?.order ?? null;
+  const items = (data as any)?.items ?? order?.items ?? [];
+  const rider = (data as any)?.rider ?? null;
+  const rawStatus = order?.status ?? "confirmed";
+  const status = rawStatus === "pending" ? "confirmed" : rawStatus === "picking" ? "preparing" : rawStatus === "on_the_way" ? "out_for_delivery" : rawStatus;
+  const currentIdx = Math.max(0, STATUS_ORDER.indexOf(status));
+  const addrObj = safeParse(order?.addressSnapshot);
+  const displayAddress = order?.deliveryAddress || (addrObj ? `${addrObj.street}${addrObj.area ? `, ${addrObj.area}` : addrObj.city ? `, ${addrObj.city}` : ""}` : "");
 
   if (isLoading) {
     return (
@@ -237,7 +250,7 @@ export default function TrackScreen() {
         </View>
 
         {/* Rider card */}
-        {["on_the_way", "picking"].includes(status) && (
+        {["out_for_delivery", "preparing"].includes(status) && (
           <View style={{
             backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 16,
             shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
@@ -251,8 +264,8 @@ export default function TrackScreen() {
                 <Text style={{ fontSize: 24 }}>🏍️</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: "600", color: "#111827" }}>James Kamau</Text>
-                <Text style={{ fontSize: 13, color: "#6b7280" }}>⭐ 4.9 · KBZ 234R</Text>
+                <Text style={{ fontSize: 15, fontWeight: "600", color: "#111827" }}>{rider?.name ?? "James Kamau"}</Text>
+                <Text style={{ fontSize: 13, color: "#6b7280" }}>⭐ {rider?.rating ?? 4.9} · {rider?.vehiclePlate ?? "KBZ 234R"}</Text>
               </View>
               <TouchableOpacity style={{
                 width: 40, height: 40, backgroundColor: "#38A3A5", borderRadius: 20,
@@ -270,27 +283,30 @@ export default function TrackScreen() {
           shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
         }}>
           <Text style={{ fontSize: 15, fontWeight: "600", color: "#111827", marginBottom: 12 }}>Order Details</Text>
-          {(order.items ?? []).map((item: any, i: number) => (
-            <View key={i} style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-              <Text style={{ fontSize: 13, color: "#374151" }}>
-                {item.quantity}x {item.product?.name ?? `Item #${item.productId}`}
-              </Text>
-              <Text style={{ fontSize: 13, color: "#374151" }}>
-                KES {((item.product?.price ?? 0) * item.quantity).toFixed(0)}
-              </Text>
-            </View>
-          ))}
+          {items.map((item: any, i: number) => {
+            const snap = safeParse(item.productSnapshot);
+            return (
+              <View key={i} style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
+                <Text style={{ fontSize: 13, color: "#374151" }}>
+                  {item.quantity}x {snap?.name ?? item.product?.name ?? `Item #${item.productId}`}
+                </Text>
+                <Text style={{ fontSize: 13, color: "#374151" }}>
+                  KES {((item.price ?? item.product?.price ?? 0) * item.quantity).toFixed(0)}
+                </Text>
+              </View>
+            );
+          })}
           <View style={{ height: 1, backgroundColor: "#f3f4f6", marginVertical: 10 }} />
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={{ fontSize: 14, fontWeight: "bold", color: "#111827" }}>Total</Text>
             <Text style={{ fontSize: 14, fontWeight: "bold", color: "#38A3A5" }}>KES {order.total}</Text>
           </View>
-          {order.deliveryAddress && (
+          {displayAddress ? (
             <View style={{ flexDirection: "row", gap: 6, marginTop: 10, alignItems: "center" }}>
               <MapPin size={13} color="#9ca3af" />
-              <Text style={{ fontSize: 13, color: "#6b7280", flex: 1 }}>{order.deliveryAddress}</Text>
+              <Text style={{ fontSize: 13, color: "#6b7280", flex: 1 }}>{displayAddress}</Text>
             </View>
-          )}
+          ) : null}
         </View>
 
         {status === "delivered" && (

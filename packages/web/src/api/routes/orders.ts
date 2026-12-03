@@ -17,6 +17,7 @@ export const orders = new Hono()
   })
   .get("/:id", async (c) => {
     const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Not found" }, 404);
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
     if (!order) return c.json({ error: "Not found" }, 404);
     const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
@@ -43,6 +44,13 @@ export const orders = new Hono()
       const [address] = await db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
       if (!address) return c.json({ error: "Delivery address not found." }, 404);
       addressSnapshot = JSON.stringify(address);
+    } else if (typeof body?.deliveryAddress === "string" && body.deliveryAddress.trim()) {
+      addressSnapshot = JSON.stringify({
+        label: "Delivery",
+        street: body.deliveryAddress.trim(),
+        city: "Nairobi",
+        area: "",
+      });
     }
     const [availableRider] = await db.select().from(schema.riders).where(eq(schema.riders.status, "available"));
     const now = new Date();

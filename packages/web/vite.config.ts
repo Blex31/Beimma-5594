@@ -16,12 +16,40 @@ export default defineConfig(({ mode }) => {
 			alias: {
 				"@": path.resolve(__dirname, "./src/web"),
 			},
+			dedupe: [
+				"react",
+				"react-dom",
+				"react-dom/client",
+				"react/jsx-runtime",
+				"react/jsx-dev-runtime",
+				"@tanstack/react-query",
+				"wouter",
+			],
+		},
+		optimizeDeps: {
+			include: [
+				"react",
+				"react-dom",
+				"react-dom/client",
+				"react/jsx-runtime",
+				"react/jsx-dev-runtime",
+				"@tanstack/react-query",
+				"wouter",
+				"lucide-react",
+				"clsx",
+				"tailwind-merge",
+				"hono/client",
+				"@runablehq/website-runtime",
+				"react-hook-form",
+				"@radix-ui/react-slot",
+				"class-variance-authority",
+			],
 		},
 		server: {
 			host: "0.0.0.0",
 			port: 3000,
 			allowedHosts: true,
-			hmr: { overlay: false, },
+			hmr: false,
 			cors: false
 		}
 	};

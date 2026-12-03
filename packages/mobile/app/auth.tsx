@@ -38,7 +38,7 @@ export default function AuthScreen() {
       const response = screen === "signup"
         ? await api.auth.register.$post({ json: { accountType, fullName, email, phone, password, businessName, businessType, businessLocation } as any })
         : await api.auth.login.$post({ json: { email, password } });
-      const result = await response.json() as any;
+      const result = await response.json().catch(() => ({})) as any;
       if (!response.ok) throw new Error(result.error || "Could not complete your request.");
       saveCustomerSession(result.token, result.user);
       setCustomerAccountType(result.user.accountType);

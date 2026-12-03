@@ -50,7 +50,7 @@ export default function AuthPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({})) as any;
       if (!response.ok) throw new Error(result.error || "We could not complete your request.");
       saveCustomerSession(result.token, result.user);
       setCustomerMode(result.user.accountType);

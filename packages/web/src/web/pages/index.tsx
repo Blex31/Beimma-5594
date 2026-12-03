@@ -45,12 +45,19 @@ export default function HomePage() {
       <div className="relative rounded-2xl overflow-hidden mb-8 animate-fade-up"
         style={{ background: "linear-gradient(135deg, #23676A 0%, #38A3A5 60%, #75C7BD 100%)", minHeight: "220px" }}>
         <div className="absolute inset-0 opacity-10">
-          {[...Array(6)].map((_, i) => (
+          {[
+            { top: "18%", left: "12%" },
+            { top: "68%", left: "24%" },
+            { top: "30%", left: "48%" },
+            { top: "72%", left: "64%" },
+            { top: "22%", left: "82%" },
+            { top: "58%", left: "90%" },
+          ].map((pos, i) => (
             <div key={i} className="absolute rounded-full"
               style={{
                 width: `${80 + i * 40}px`, height: `${80 + i * 40}px`,
                 background: "white", opacity: 0.15,
-                top: `${Math.random() * 80}%`, left: `${Math.random() * 80}%`,
+                top: pos.top, left: pos.left,
                 transform: "translate(-50%,-50%)"
               }} />
           ))}
