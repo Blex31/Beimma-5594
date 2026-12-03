@@ -2,10 +2,10 @@ import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq } from "drizzle-orm";
-import { requireStaff } from "../staff-auth";
+import { requireStaffRoles } from "../staff-auth";
 
 export const riders = new Hono()
-  .use("*", requireStaff)
+  .use("*", requireStaffRoles("owner", "admin", "fulfilment"))
   .get("/", async (c) => {
     const allRiders = await db.select().from(schema.riders);
     const enriched = await Promise.all(allRiders.map(async (r) => {

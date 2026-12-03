@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq, desc } from "drizzle-orm";
-import { requireStaff } from "../staff-auth";
+import { requireStaff, requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 
 const asText = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const optionalMoney = (value: unknown) => {
@@ -48,7 +48,7 @@ export const admin = new Hono()
     await db.update(schema.businessQuoteRequests).set({ status }).where(eq(schema.businessQuoteRequests.id, id));
     return c.json({ success: true }, 200);
   })
-  .get("/customer-accounts", async (c) => {
+  .get("/customer-accounts", requireStaffRoles("owner", "admin"), async (c) => {
     const accounts = await db.select().from(schema.customerAccounts)
       .where(eq(schema.customerAccounts.accountType, "organisation"))
       .orderBy(desc(schema.customerAccounts.createdAt));
@@ -60,7 +60,7 @@ export const admin = new Hono()
     }));
     return c.json({ accounts: enriched }, 200);
   })
-  .patch("/customer-identifiers/:id/verification", async (c) => {
+  .patch("/customer-identifiers/:id/verification", requireStaffRoles("owner", "admin"), async (c) => {
     const id = c.req.param("id");
     const body = await c.req.json().catch(() => null);
     const status = typeof body?.verificationStatus === "string" ? body.verificationStatus : "";
@@ -74,7 +74,7 @@ export const admin = new Hono()
       .where(eq(schema.businessIdentifiers.id, id));
     return c.json({ success: true, verificationStatus: status }, 200);
   })
-  .patch("/customer-accounts/:id/approval", async (c) => {
+  .patch("/customer-accounts/:id/approval", requireStaffRoles("owner", "admin"), async (c) => {
     const id = c.req.param("id");
     const body = await c.req.json().catch(() => null);
     const status = typeof body?.approvalStatus === "string" ? body.approvalStatus : undefined;
@@ -111,7 +111,7 @@ export const admin = new Hono()
     const products = await db.select().from(schema.products);
     return c.json({ products }, 200);
   })
-  .post("/products", async (c) => {
+  .post("/products", requireStaffRoles("owner", "admin"), async (c) => {
     const body = await c.req.json();
     const name = asText(body?.name);
     const price = Number(body?.price);
@@ -151,7 +151,7 @@ export const admin = new Hono()
     }).returning();
     return c.json({ product }, 201);
   })
-  .patch("/products/:id", async (c) => {
+  .patch("/products/:id", requireStaffRoles("owner", "admin"), async (c) => {
     const id = Number(c.req.param("id"));
     const body = await c.req.json();
     if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid product id." }, 400);
@@ -178,7 +178,7 @@ export const admin = new Hono()
     await db.update(schema.products).set(allowed).where(eq(schema.products.id, id));
     return c.json({ success: true }, 200);
   })
-  .delete("/products/:id", async (c) => {
+  .delete("/products/:id", requireStaffRoles("owner", "admin"), async (c) => {
     const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || id < 1) return c.json({ error: "Invalid product id." }, 400);
     await db.delete(schema.products).where(eq(schema.products.id, id));
