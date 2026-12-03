@@ -3,7 +3,7 @@ import { api, getSessionId } from "../lib/api";
 import { Layout } from "../components/Layout";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { MapPin, Tag, Clock, Plus, CheckCircle, X, Store, CalendarDays } from "lucide-react";
+import { MapPin, Tag, Clock, Plus, CheckCircle, X, Store, CalendarDays, Truck } from "lucide-react";
 
 export default function CheckoutPage() {
   const sessionId = getSessionId();
