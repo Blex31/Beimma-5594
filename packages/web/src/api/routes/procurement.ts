@@ -1,13 +1,15 @@
 import { Hono } from "hono";
 import { desc, eq } from "drizzle-orm";
 import { db } from "../database";
-import * as schema from "../database/schema";\nimport { requireStaff } from "../staff-auth";
+import * as schema from "../database/schema";
+import { requireStaff } from "../staff-auth";
 
 const textValue = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const numberValue = (value: unknown) => Number(value);
 const money = (value: unknown) => Number.isFinite(numberValue(value)) && numberValue(value) >= 0 ? numberValue(value) : null;
 
-export const procurement = new Hono()\n  .use("*", requireStaff)
+export const procurement = new Hono()
+  .use("*", requireStaff)
   .get("/suppliers", async (c) => {
     const suppliers = await db.select().from(schema.suppliers).orderBy(desc(schema.suppliers.createdAt));
     return c.json({ suppliers });

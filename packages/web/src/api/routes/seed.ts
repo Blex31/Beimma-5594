@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { db } from "../database";
-import * as schema from "../database/schema";\nimport { requireStaff } from "../staff-auth";
+import * as schema from "../database/schema";
+import { requireStaff } from "../staff-auth";
 
 export async function runSeed() {
   // Categories
@@ -82,7 +83,8 @@ export async function runSeed() {
   ]);
 }
 
-export const seed = new Hono()\n  .use("*", requireStaff)
+export const seed = new Hono()
+  .use("*", requireStaff)
   .post("/", async (c) => {
     await runSeed();
     return c.json({ message: "Seeded successfully" }, 200);

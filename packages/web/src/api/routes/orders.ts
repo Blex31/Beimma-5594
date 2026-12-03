@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { eq, desc } from "drizzle-orm";\nimport { requireStaff } from "../staff-auth";
+import { eq, desc } from "drizzle-orm";
+import { requireStaff } from "../staff-auth";
 
 const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
 

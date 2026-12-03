@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { Link } from "wouter";
-import { useState, type FormEvent } from "react";\nimport { getStaffToken, saveStaffToken, clearStaffToken } from "../lib/staff-auth";
+import { useState, type FormEvent } from "react";
+import { getStaffToken, saveStaffToken, clearStaffToken } from "../lib/staff-auth";
 import {
   Package, ShoppingBag, Users, TrendingUp, Truck, AlertCircle,
   CheckCircle, Clock, Edit2, Trash2, Plus, Leaf, X
