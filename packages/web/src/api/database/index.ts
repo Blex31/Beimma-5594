@@ -111,7 +111,6 @@ const TABLE_STATEMENTS = [
     mpesa_receipt_number TEXT,
     result_code TEXT,
     result_description TEXT,
-    callback_json TEXT,
     created_at INTEGER,
     updated_at INTEGER,
     paid_at INTEGER

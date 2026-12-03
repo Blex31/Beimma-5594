@@ -4,7 +4,7 @@ import { and, desc, eq, ne, or } from "drizzle-orm";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { getAuthenticatedCustomer } from "../auth";
-import { formatDarajaTimestamp, isValidDarajaReceiptAmount, mpesaBaseUrl, normalizeKenyanPhone } from "../lib/mpesa";
+import { formatDarajaTimestamp, isValidDarajaReceiptAmount, maskKenyanPhone, mpesaBaseUrl, normalizeKenyanPhone } from "../lib/mpesa";
 
 type DarajaConfig = {
   environment: "sandbox" | "production";
@@ -228,7 +228,7 @@ export const payments = new Hono()
         amount: payment.amount,
         receiptNumber: payment.mpesaReceiptNumber,
         resultDescription: payment.resultDescription,
-        phoneNumber: payment.status === "paid" ? payment.phoneNumber : undefined,
+        phoneNumber: payment.phoneNumber ? maskKenyanPhone(payment.phoneNumber) : undefined,
         updatedAt: payment.updatedAt,
       } : null,
     }, 200);
@@ -256,12 +256,11 @@ export const payments = new Hono()
     const receiptNumber = String(metadataValue(metadata, "MpesaReceiptNumber") || "");
     const receivedPhone = normalizeKenyanPhone(String(metadataValue(metadata, "PhoneNumber") ?? ""));
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, payment.orderId)).limit(1);
-    const callbackJson = JSON.stringify(body).slice(0, 12000);
 
     if (resultCode !== 0) {
       await db.transaction(async (tx) => {
         const [claimed] = await tx.update(schema.paymentTransactions).set({
-          status: "failed", resultCode: String(callback.ResultCode), resultDescription, callbackJson, updatedAt: new Date(),
+          status: "failed", resultCode: String(callback.ResultCode), resultDescription, updatedAt: new Date(),
         }).where(and(eq(schema.paymentTransactions.id, payment.id), eq(schema.paymentTransactions.status, "pending")))
           .returning({ id: schema.paymentTransactions.id });
         if (!claimed) return;
@@ -281,7 +280,7 @@ export const payments = new Hono()
     if (!amountMatches || !phoneMatches || !validReceipt || !canApplyPayment) {
       await db.update(schema.paymentTransactions).set({
         status: "review_required", resultCode: "0", resultDescription: "M-Pesa reported success, but order, amount, phone or receipt validation requires manual review.",
-        callbackJson, updatedAt: new Date(),
+        updatedAt: new Date(),
       }).where(and(eq(schema.paymentTransactions.id, payment.id), eq(schema.paymentTransactions.status, "pending")));
       if (order && order.paymentStatus !== "paid") {
         await db.update(schema.orders).set({ paymentStatus: "review_required", updatedAt: new Date() })

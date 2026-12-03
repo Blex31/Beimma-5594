@@ -55,7 +55,7 @@ export default function TrackPage() {
       return payload;
     },
     enabled: !!order && String(order.paymentMethod || "").startsWith("mpesa"),
-    refetchInterval: query => (query.state.data as any)?.paymentStatus === "paid" ? false : 10000,
+    refetchInterval: query => ["paid", "failed", "review_required"].includes(String((query.state.data as any)?.paymentStatus)) ? false : 10000,
   });
   const retryMpesa = useMutation({
     mutationFn: async () => {

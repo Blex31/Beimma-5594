@@ -60,7 +60,7 @@ export default function TrackScreen() {
       return payload;
     },
     enabled: !!order && String(order.paymentMethod || "").startsWith("mpesa"),
-    refetchInterval: current => (current.state.data as any)?.paymentStatus === "paid" ? false : 10000,
+    refetchInterval: current => ["paid", "failed", "review_required"].includes(String((current.state.data as any)?.paymentStatus)) ? false : 10000,
   });
   const retryMpesa = useMutation({
     mutationFn: async () => {

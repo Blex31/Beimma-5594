@@ -93,7 +93,6 @@ export const paymentTransactions = sqliteTable("payment_transactions", {
   mpesaReceiptNumber: text("mpesa_receipt_number"),
   resultCode: text("result_code"),
   resultDescription: text("result_description"),
-  callbackJson: text("callback_json"),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
   paidAt: integer("paid_at", { mode: "timestamp" }),
