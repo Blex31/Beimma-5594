@@ -51,7 +51,7 @@ export default function CheckoutScreen() {
   });
   const pickupAvailabilityQuery = useQuery({
     queryKey: ["pickup-availability", selectedPickupPoint, pickupDate],
-    queryFn: async () => (await api["pickup-points"][":id"].availability.$get({
+    queryFn: async () => (await (api["pickup-points"][":id"].availability as any).$get({
       param: { id: String(selectedPickupPoint) }, query: { date: pickupDate },
     })).json() as any,
     enabled: fulfilmentType === "pickup" && !!selectedPickupPoint && !!pickupDate,
