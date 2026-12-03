@@ -137,7 +137,7 @@ export default function TrackScreen() {
         {order.paymentMethod === "cash_on_delivery" ? <Text style={{ color: "#64748b", fontSize: 12 }}>Cash on delivery / collection. Payment has not been recorded yet.</Text> : <>
           <Text style={{ color: "#111827", fontWeight: "600", fontSize: 13 }}>{String(paymentStatusQuery.data?.paymentStatus || order.paymentStatus).replaceAll("_", " ")}</Text>
           {paymentStatusQuery.data?.transaction?.status === "pending" && <Text style={{ marginTop: 4, color: "#64748b", fontSize: 11 }}>M-Pesa prompt sent to {paymentStatusQuery.data.transaction.phoneNumber || "your phone"}. Enter your M-Pesa PIN to complete payment.</Text>}
-          {paymentStatusQuery.data?.paymentStatus === "pending" && <View style={{ marginTop: 10 }}>
+          {(paymentStatusQuery.data?.paymentStatus === "pending" || (paymentStatusQuery.data?.paymentStatus === "review_required" && paymentStatusQuery.data?.transaction?.canCheckProviderStatus)) && <View style={{ marginTop: 10 }}>
             <TouchableOpacity disabled={checkMpesa.isPending} onPress={() => checkMpesa.mutate()} style={{ borderRadius: 10, borderWidth: 1, borderColor: "#23676A", paddingVertical: 10, alignItems: "center", opacity: checkMpesa.isPending ? 0.5 : 1 }}>
               <Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 12 }}>{checkMpesa.isPending ? "Checking with Safaricom…" : "Check M-Pesa status"}</Text>
             </TouchableOpacity>

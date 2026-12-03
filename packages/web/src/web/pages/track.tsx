@@ -132,7 +132,7 @@ export default function TrackPage() {
           {order.paymentMethod === "cash_on_delivery" ? <p className="text-sm text-slate-600">Cash on delivery / collection. Payment has not been recorded yet.</p> : <>
             <p className="text-sm font-semibold text-slate-800">{String(paymentStatusQ.data?.paymentStatus || order.paymentStatus).replaceAll("_"," ")}</p>
             {paymentStatusQ.data?.transaction?.status === "pending" && <p className="mt-1 text-xs text-slate-500">M-Pesa prompt sent to {paymentStatusQ.data.transaction.phoneNumber || "your phone"}. Enter your M-Pesa PIN to complete payment.</p>}
-            {paymentStatusQ.data?.paymentStatus === "pending" && <div className="mt-3">
+            {(paymentStatusQ.data?.paymentStatus === "pending" || (paymentStatusQ.data?.paymentStatus === "review_required" && paymentStatusQ.data?.transaction?.canCheckProviderStatus)) && <div className="mt-3">
               <button type="button" disabled={checkMpesa.isPending} onClick={()=>checkMpesa.mutate()} className="rounded-xl border border-[#23676A] px-4 py-2.5 text-sm font-semibold text-[#23676A] disabled:opacity-50">{checkMpesa.isPending ? "Checking with Safaricom…" : "Check M-Pesa status"}</button>
               {checkMpesa.isError && <p role="alert" className="mt-2 text-xs text-red-600">{(checkMpesa.error as Error).message}</p>}
             </div>}
