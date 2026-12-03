@@ -109,6 +109,51 @@ async function queryDarajaStk(config: DarajaConfig, payment: typeof schema.payme
   };
 }
 
+async function persistAcceptedStkRequest(
+  paymentId: string,
+  orderId: number,
+  result: { MerchantRequestID: string; CheckoutRequestID: string; CustomerMessage?: string; ResponseDescription?: string },
+) {
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx.update(schema.paymentTransactions).set({
+      status: "pending",
+      merchantRequestId: result.MerchantRequestID,
+      checkoutRequestId: result.CheckoutRequestID,
+      resultDescription: String(result.CustomerMessage || result.ResponseDescription || "STK prompt sent. Awaiting customer confirmation.").slice(0, 500),
+      updatedAt: now,
+    }).where(eq(schema.paymentTransactions.id, paymentId));
+    await tx.update(schema.orders).set({
+      paymentMethod: "mpesa",
+      paymentStatus: "pending",
+      updatedAt: now,
+    }).where(and(eq(schema.orders.id, orderId), eq(schema.orders.paymentMethod, "mpesa_initiating")));
+  });
+}
+
+async function markStkInitiationUncertain(
+  paymentId: string,
+  orderId: number,
+  description: string,
+  refs?: { MerchantRequestID?: string; CheckoutRequestID?: string },
+) {
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx.update(schema.paymentTransactions).set({
+      status: "review_required",
+      merchantRequestId: refs?.MerchantRequestID || null,
+      checkoutRequestId: refs?.CheckoutRequestID || null,
+      resultDescription: description.slice(0, 500),
+      updatedAt: now,
+    }).where(eq(schema.paymentTransactions.id, paymentId));
+    await tx.update(schema.orders).set({
+      paymentMethod: "mpesa",
+      paymentStatus: "review_required",
+      updatedAt: now,
+    }).where(and(eq(schema.orders.id, orderId), eq(schema.orders.paymentMethod, "mpesa_initiating")));
+  });
+}
+
 async function failInitiation(paymentId: string, orderId: number, description: string) {
   await db.transaction(async (tx) => {
     await tx.update(schema.paymentTransactions).set({
@@ -188,10 +233,13 @@ export const payments = new Hono()
       throw error;
     }
 
+    let requestMayHaveReachedSafaricom = false;
+    let acceptedResult: { MerchantRequestID: string; CheckoutRequestID: string; CustomerMessage?: string; ResponseDescription?: string } | null = null;
     try {
       const accessToken = await getAccessToken(config);
       const timestamp = formatDarajaTimestamp(now);
       const password = Buffer.from(config.shortcode + config.passkey + timestamp).toString("base64");
+      requestMayHaveReachedSafaricom = true;
       const stkResponse = await fetch(config.baseUrl + "/mpesa/stkpush/v1/processrequest", {
         method: "POST",
         headers: {
@@ -214,33 +262,59 @@ export const payments = new Hono()
         }),
       });
       const result = await stkResponse.json().catch(() => null) as any;
-      if (!stkResponse.ok || String(result?.ResponseCode) !== "0" ||
-          typeof result?.CheckoutRequestID !== "string" || typeof result?.MerchantRequestID !== "string") {
+      if (!stkResponse.ok || String(result?.ResponseCode) !== "0") {
         const description = String(result?.errorMessage || result?.ResponseDescription || "Safaricom did not accept the M-Pesa request.");
         await failInitiation(paymentId, orderId, description);
-        return c.json({ error: "Safaricom could not start the M-Pesa prompt. Your order remains available for cash on delivery." }, 502);
+        return c.json({ error: "Safaricom did not accept the M-Pesa prompt. Your order remains available for cash on delivery." }, 502);
       }
-      await db.transaction(async (tx) => {
-        await tx.update(schema.paymentTransactions).set({
-          status: "pending",
-          merchantRequestId: result.MerchantRequestID,
-          checkoutRequestId: result.CheckoutRequestID,
-          resultDescription: String(result.CustomerMessage || result.ResponseDescription || "STK prompt sent. Awaiting customer confirmation.").slice(0, 500),
-          updatedAt: new Date(),
-        }).where(eq(schema.paymentTransactions.id, paymentId));
-        await tx.update(schema.orders).set({
-          paymentMethod: "mpesa",
-          paymentStatus: "pending",
-          updatedAt: new Date(),
-        }).where(and(eq(schema.orders.id, orderId), eq(schema.orders.paymentMethod, "mpesa_initiating")));
-      });
+      if (typeof result?.CheckoutRequestID !== "string" || typeof result?.MerchantRequestID !== "string") {
+        await markStkInitiationUncertain(
+          paymentId, orderId,
+          "Safaricom may have accepted the STK prompt, but the request reference could not be saved. Verify this request before retrying.",
+        );
+        return c.json({
+          status: "review_required",
+          error: "Safaricom may have received the M-Pesa request, but Beimma could not confirm its reference. Please do not pay again until this request has been checked.",
+        }, 202);
+      }
+      acceptedResult = {
+        MerchantRequestID: result.MerchantRequestID,
+        CheckoutRequestID: result.CheckoutRequestID,
+        CustomerMessage: result.CustomerMessage,
+        ResponseDescription: result.ResponseDescription,
+      };
+      await persistAcceptedStkRequest(paymentId, orderId, acceptedResult);
       return c.json({
         success: true,
         status: "pending",
         message: "M-Pesa prompt sent. Enter your M-Pesa PIN on your phone to complete payment.",
       }, 202);
-    } catch (error) {
-      await failInitiation(paymentId, orderId, "Unable to connect to the M-Pesa service.");
+    } catch {
+      if (acceptedResult) {
+        try {
+          await persistAcceptedStkRequest(paymentId, orderId, acceptedResult);
+          return c.json({
+            success: true,
+            status: "pending",
+            message: "The M-Pesa prompt was accepted. Beimma has saved the payment reference; enter your PIN on your phone.",
+          }, 202);
+        } catch {
+          // Do not release the order back to cash-on-delivery after provider acceptance.
+        }
+      }
+      if (requestMayHaveReachedSafaricom) {
+        await markStkInitiationUncertain(
+          paymentId,
+          orderId,
+          "The STK request timed out or the response could not be safely recorded. Check Safaricom transaction records before retrying.",
+          acceptedResult || undefined,
+        );
+        return c.json({
+          status: "review_required",
+          error: "Safaricom may have received the M-Pesa request. Do not start another payment yet; Beimma has placed it in review so the transaction can be checked.",
+        }, 202);
+      }
+      await failInitiation(paymentId, orderId, "Unable to obtain a Safaricom access token.");
       return c.json({ error: "Unable to connect to M-Pesa. Your order remains available for cash on delivery." }, 502);
     }
   })
