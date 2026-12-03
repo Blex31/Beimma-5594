@@ -5,8 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
 import { getCustomerProfile, getCustomerToken } from "../lib/customer-auth";
 import { useRouter } from "expo-router";
-import { ArrowLeft, MapPin, Tag, Clock, CheckCircle, Store, Truck, CalendarDays } from "lucide-react-native";
-import { useMemo } from "react";
+import { ArrowLeft, MapPin, Tag, CheckCircle, Store, Truck } from "lucide-react-native";
 
 const slots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
 const card = { backgroundColor: "white", borderRadius: 16, padding: 15, marginBottom: 14, borderWidth: 1, borderColor: "#edf1ef" } as const;
