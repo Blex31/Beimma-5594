@@ -40,7 +40,9 @@ export default function ProfilePage() {
             <p className="text-xs font-bold uppercase tracking-wider text-[#38A3A5]">{customer.accountType === "organisation" ? "Business / Organisation account" : "Individual / Household account"}</p>
             <p className="truncate font-bold text-slate-900">{customer.fullName}</p>
             <p className="truncate text-xs text-slate-500">{customer.email}{customer.accountType === "organisation" && customer.businessName ? " · " + customer.businessName : ""}</p>
-            {customer.accountType === "organisation" && <p className="mt-1 text-xs font-semibold text-amber-700">{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : "Business account pending review"}</p>}
+            {customer.accountType === "organisation" && <p className="mt-1 text-xs font-semibold text-amber-700">{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : customer.approvalStatus === "suspended" ? "Business account suspended" : "Business account pending review"}</p>}
+            {customer.accountType === "organisation" && customer.beimmaBusinessId && <p className="mt-1 text-xs font-semibold text-[#23676A]">Beimma Business ID: {customer.beimmaBusinessId}</p>}
+            {customer.accountType === "organisation" && customer.wholesaleEnabled && <p className="mt-1 text-xs font-semibold text-emerald-700">Approved trade pricing is active</p>}
           </> : <>
             <p className="font-bold text-slate-900">You are browsing as a guest</p>
             <p className="text-xs text-slate-500">Create an account to save your household or organisation shopping details.</p>

@@ -8,7 +8,7 @@ import { getAuthenticatedCustomer } from "../auth";
 
 const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "ready_for_pickup", "delivered", "cancelled"];
 const pickupSlots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
-const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && Number.isFinite(new Date(value + "T00:00:00Z").getTime()) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(new Date(value + "T00:00:00Z").getTime()) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const kenyaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
 
 export const orders = new Hono()
@@ -20,7 +20,7 @@ export const orders = new Hono()
       ...order,
       items: await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id)),
     })));
-    return c.json({ orders: enriched }, 200);
+    return c.json({ orders: enriched.map((order) => ({ ...order, collectionCode: order.status === "ready_for_pickup" ? order.collectionCode : null })) }, 200);
   })
   .get("/:id", async (c) => {
     const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));

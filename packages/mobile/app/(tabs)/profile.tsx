@@ -88,8 +88,8 @@ export default function ProfileScreen() {
                 </View>
               </View>
               {customer.accountType === "mama_mboga" && <View style={{ marginTop: 13, borderRadius: 11, backgroundColor: customer.approvalStatus === "approved" ? "#E6F2EF" : "#FFF7E6", padding: 12 }}>
-                <Text style={{ fontSize: 12, fontWeight: "bold", color: customer.approvalStatus === "approved" ? "#23676A" : "#92400e" }}>{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : "Business account pending review"}</Text>
-                <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#6b7280" }}>Beimma reviews business details before approved business pricing is enabled.</Text>
+                <Text style={{ fontSize: 12, fontWeight: "bold", color: customer.approvalStatus === "approved" ? "#23676A" : "#92400e" }}>{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : customer.approvalStatus === "suspended" ? "Business account suspended" : "Business account pending review"}</Text>
+                <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#6b7280" }}>Verification and trade pricing are separate. Beimma staff enable wholesale pricing after review.</Text>
               </View>}
               <TouchableOpacity onPress={() => Alert.alert("Sign out", "Are you sure you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => { clearCustomerSession(); setCustomerAccountType(null); router.replace("/auth" as any); } }])} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ fontSize: 13, fontWeight: "600", color: "#334155" }}>Sign out</Text>
