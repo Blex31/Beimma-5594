@@ -54,6 +54,8 @@ const recipesForCartInput = z.object({
     productId: z.number().int().positive(),
     quantity: z.number().positive().max(1000),
   })).min(1).max(40),
+  dietaryRestrictions: z.string().trim().max(400).optional(),
+  allergies: z.string().trim().max(400).optional(),
 });
 const shoppingInput = commonPreferences;
 const suggestWeekInput = commonPreferences;
@@ -79,6 +81,27 @@ function consumeAiQuota(customerId: string) {
 }
 function normalise(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+}
+function assertNoKnownAllergen(avoidText: string | undefined, ingredientNames: string[]) {
+  if (!avoidText?.trim()) return;
+  const avoid = avoidText.toLowerCase();
+  const rules: Array<{ triggers: string[]; matches: string[] }> = [
+    { triggers: ["peanut", "groundnut"], matches: ["peanut", "groundnut"] },
+    { triggers: ["tree nut", "cashew", "almond", "walnut", "hazelnut", "pistachio"], matches: ["cashew", "almond", "walnut", "hazelnut", "pistachio", "macadamia"] },
+    { triggers: ["milk", "dairy"], matches: ["milk", "cheese", "yoghurt", "yogurt", "butter", "cream", "ghee"] },
+    { triggers: ["egg"], matches: ["egg"] },
+    { triggers: ["shellfish", "prawn", "shrimp", "crab", "lobster"], matches: ["prawn", "shrimp", "crab", "lobster", "shellfish"] },
+    { triggers: ["fish"], matches: ["fish", "tilapia", "omena", "sardine", "samaki"] },
+    { triggers: ["wheat", "gluten"], matches: ["wheat", "flour", "bread", "chapati", "pasta", "gluten"] },
+    { triggers: ["soy", "soya"], matches: ["soy", "soya"] },
+  ];
+  const blocked = rules.filter((rule) => rule.triggers.some((trigger) => avoid.includes(trigger)))
+    .flatMap((rule) => rule.matches.map(normalise));
+  const conflict = ingredientNames.find((name) => {
+    const candidate = normalise(name);
+    return blocked.some((term) => candidate.includes(term));
+  });
+  if (conflict) throw new Error("AI_ALLERGEN_CONFLICT");
 }
 function toBaseQuantity(quantity: number, unit: string) {
   if (unit === "g") return { quantity: quantity / 1000, unit: "kg" };
@@ -153,6 +176,7 @@ function aiError(error: unknown) {
   const message = error instanceof Error ? error.message : "";
   if (message === "AI_NOT_CONFIGURED") return { status: 503 as const, error: "AI cooking is not configured yet. Please try again later." };
   if (message === "AI_RATE_LIMITED") return { status: 429 as const, error: "The cooking assistant is busy. Please try again shortly." };
+  if (message === "AI_ALLERGEN_CONFLICT") return { status: 422 as const, error: "The suggestion included an ingredient that may conflict with a food you asked to avoid. Nothing was added. Please regenerate or review ingredients carefully." };
   console.error("[Beimma AI]", message || "Unknown AI error");
   return { status: 502 as const, error: "We could not generate this suggestion right now. Your basket and saved meal plan have not been changed." };
 }
@@ -193,12 +217,16 @@ export const aiCooking = new Hono()
       "Return JSON only. Suggest 1 to 3 recipes that use the supplied basket items where sensible.",
       "For each ingredient return a numeric quantity and one unit from: kg, g, litre, ml, bunch, piece, pack.",
       "Keep ingredients already in the supplied basket as well as anything additionally needed. Do not claim stock, prices, or availability.",
+      "Dietary restrictions: " + (parsed.data.dietaryRestrictions || "Not specified"),
+      "Allergies / foods to avoid: " + (parsed.data.allergies || "Not specified"),
+      "Do not include any ingredient the customer asked to avoid. If you cannot safely satisfy the constraints, return no suggestion.",
       "Use realistic household portions; avoid medical or nutrition promises. Keep instructions clear and safe.",
       "Output keys: recipes. Each recipe has name, summary, prepMinutes, difficulty (Easy, Moderate, Advanced), ingredients [{name,quantity,unit}], instructions [string].",
       "Customer basket: " + JSON.stringify(cart),
     ].join("\n");
     try {
       const generated = await callGemini(prompt, recipeSuggestionsSchema);
+      assertNoKnownAllergen(parsed.data.allergies, generated.recipes.flatMap((recipe: z.infer<typeof recipeSuggestionsSchema>["recipes"][number]) => recipe.ingredients.map((ingredient) => ingredient.name)));
       const wholesaleEnabled = await customerPricing(auth.customer.id);
       const recipes = generated.recipes.map((recipe: z.infer<typeof recipeSuggestionsSchema>["recipes"][number]) => ({
         ...recipe,
@@ -235,6 +263,7 @@ export const aiCooking = new Hono()
         "Return shoppingList with 1 to 100 entries. Each entry has itemName, numeric quantity, unit (kg, g, litre, ml, bunch, piece, pack), and category from Fresh Vegetables, Fruits, Herbs, Dairy & Eggs, Pantry Staples, Spices, Proteins, Grains & Pasta, Other Cooking Essentials.",
         "Return suggestedMeals as a short list and budgetNote as a short caveat about estimates. Do not make medical or allergen-free guarantees.",
       ].join("\n"), shoppingListSchema);
+      assertNoKnownAllergen(input.allergies, generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => item.itemName));
       const wholesaleEnabled = await customerPricing(auth.customer.id);
       const shoppingList = generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => ({
         ...item, ...getIngredientMatches(item, products, wholesaleEnabled),
@@ -273,6 +302,10 @@ export const aiCooking = new Hono()
         "Available recipes: " + JSON.stringify(recipeList),
       ].join("\n"), weekPlanSchema);
       const allowed = new Set(KENYAN_RECIPES.map((recipe) => recipe.id));
+      const suggestedIds = Object.values(generated.plan).flatMap((day) => [day.lunch, day.dinner]).filter((id): id is string => id !== null);
+      const suggestedIngredients = KENYAN_RECIPES.filter((recipe) => suggestedIds.includes(recipe.id))
+        .flatMap((recipe) => recipe.ingredients.map((ingredient) => ingredient.name));
+      assertNoKnownAllergen(input.allergies, suggestedIngredients);
       for (const day of Object.values(generated.plan)) {
         for (const slot of [day.lunch, day.dinner]) {
           if (slot !== null && !allowed.has(slot)) throw new Error("AI_INVALID_RECIPE_ID");
