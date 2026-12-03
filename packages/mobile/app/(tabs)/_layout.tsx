@@ -3,6 +3,7 @@ import { Home, Grid3x3, ShoppingCart, Package, User } from "lucide-react-native"
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { View, Text } from "react-native";
+import { GlobalSearchShell } from "../../components/GlobalSearchHeader";
 
 function CartTabIcon({ color, size }: { color: string; size: number }) {
   const sessionId = getSessionId();
@@ -26,6 +27,7 @@ function CartTabIcon({ color, size }: { color: string; size: number }) {
 
 export default function TabLayout() {
   return (
+    <GlobalSearchShell>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -48,5 +50,6 @@ export default function TabLayout() {
       <Tabs.Screen name="orders" options={{ title: "Orders", tabBarIcon: ({ color, size }) => <Package color={color} size={size} /> }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
     </Tabs>
+    </GlobalSearchShell>
   );
 }
