@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { eq, desc, and, ne } from "drizzle-orm";
+import { eq, desc, and, ne, gte, lt, gt, isNull, or, sql } from "drizzle-orm";
 import { requireStaff } from "../staff-auth";
 import { randomBytes } from "node:crypto";
 import { getAuthenticatedCustomer } from "../auth";
@@ -163,8 +163,18 @@ export const orders = new Hono()
         }).returning();
 
         for (const line of lines) {
-          const newStock = line.product.stock - line.item.quantity;
-          await tx.update(schema.products).set({ stock: newStock }).where(eq(schema.products.id, line.product.id));
+          const [stockUpdate] = await tx.update(schema.products)
+            .set({ stock: sql`${schema.products.stock} - ${line.item.quantity}` })
+            .where(and(
+              eq(schema.products.id, line.product.id),
+              gte(schema.products.stock, line.item.quantity)
+            ))
+            .returning({ id: schema.products.id });
+          if (!stockUpdate) {
+            const [latest] = await tx.select({ stock: schema.products.stock })
+              .from(schema.products).where(eq(schema.products.id, line.product.id)).limit(1);
+            throw new Error("INSUFFICIENT_STOCK:" + line.product.name + ":" + (latest?.stock ?? 0));
+          }
           const { wholesalePrice: _internalWholesalePrice, ...publicSnapshot } = line.product;
           await tx.insert(schema.orderItems).values({
             orderId: created.id, productId: line.product.id,
@@ -177,8 +187,17 @@ export const orders = new Hono()
         }
         await tx.delete(schema.cartItems).where(eq(schema.cartItems.sessionId, sessionId));
         if (validPromo) {
-          await tx.update(schema.promoCodes).set({ usedCount: (validPromo.usedCount || 0) + 1 })
-            .where(eq(schema.promoCodes.id, validPromo.id));
+          const nowForPromo = new Date();
+          const [claimed] = await tx.update(schema.promoCodes)
+            .set({ usedCount: sql`COALESCE(${schema.promoCodes.usedCount}, 0) + 1` })
+            .where(and(
+              eq(schema.promoCodes.id, validPromo.id),
+              eq(schema.promoCodes.isActive, true),
+              or(isNull(schema.promoCodes.maxUses), lt(schema.promoCodes.usedCount, schema.promoCodes.maxUses)),
+              or(isNull(schema.promoCodes.expiresAt), gt(schema.promoCodes.expiresAt, nowForPromo))
+            ))
+            .returning({ id: schema.promoCodes.id });
+          if (!claimed) throw new Error("PROMO_LIMIT_REACHED");
         }
         return created;
       });
@@ -190,6 +209,7 @@ export const orders = new Hono()
       if (message === "INVALID_CART_QUANTITY") return c.json({ error: "A cart quantity is invalid." }, 400);
       if (message === "PICKUP_POINT_UNAVAILABLE") return c.json({ error: "That pickup point is no longer available." }, 409);
       if (message.includes("PICKUP_SLOT_FULL")) return c.json({ error: "That collection slot has just filled up. Please choose another time." }, 409);
+      if (message === "PROMO_LIMIT_REACHED") return c.json({ error: "That promo code has just reached its use limit. Remove it or choose another code." }, 409);
       if (message.startsWith("INSUFFICIENT_STOCK:")) {
         const parts = message.split(":");
         return c.json({ error: "Not enough stock for " + parts[1] + ". Available: " + parts[2] + "." }, 409);
@@ -232,21 +252,31 @@ export const orders = new Hono()
     if (status === "cancelled" && current.status !== "cancelled") {
       if (["out_for_delivery", "ready_for_pickup", "delivered"].includes(current.status)) return c.json({ error: "This order is already in fulfilment. Record a return before restocking." }, 409);
       const now = new Date();
-      await db.transaction(async (tx) => {
+      const cancelled = await db.transaction(async (tx) => {
+        const [transitioned] = await tx.update(schema.orders).set({ status, updatedAt: now })
+          .where(and(eq(schema.orders.id, id), eq(schema.orders.status, current.status)))
+          .returning({ id: schema.orders.id });
+        if (!transitioned) return false;
         const items = await tx.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
         for (const item of items) {
           if (!item.productId) continue;
           const [product] = await tx.select().from(schema.products).where(eq(schema.products.id, item.productId));
           if (!product) continue;
-          await tx.update(schema.products).set({ stock: product.stock + item.quantity }).where(eq(schema.products.id, product.id));
+          await tx.update(schema.products)
+            .set({ stock: sql`${schema.products.stock} + ${item.quantity}` })
+            .where(eq(schema.products.id, product.id));
           await tx.insert(schema.stockMovements).values({
             productId: product.id, movementType: "cancelled_order_restock", quantityChange: item.quantity,
             referenceType: "order", referenceId: id, notes: "Stock returned after order cancellation", createdAt: now,
           });
         }
-        await tx.update(schema.orders).set({ status, updatedAt: now }).where(eq(schema.orders.id, id));
-        await tx.insert(schema.orderEvents).values({ orderId: id, status, title: "Order cancelled", description: "The order was cancelled and stock was returned.", createdAt: now });
+        await tx.insert(schema.orderEvents).values({
+          orderId: id, status, title: "Order cancelled",
+          description: "The order was cancelled and stock was returned.", createdAt: now,
+        });
+        return true;
       });
+      if (!cancelled) return c.json({ error: "The order status changed while this update was being saved. Refresh and try again." }, 409);
       return c.json({ success: true }, 200);
     }
     const now = new Date();
@@ -254,13 +284,17 @@ export const orders = new Hono()
       status === "out_for_delivery" ? "Out for delivery" :
       status === "delivered" ? "Order handed over" :
       status === "preparing" ? "Order being prepared" : "Order confirmed";
-    await db.transaction(async (tx) => {
-      await tx.update(schema.orders).set({ status, updatedAt: now }).where(eq(schema.orders.id, id));
+    const transitioned = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(schema.orders).set({ status, updatedAt: now })
+        .where(and(eq(schema.orders.id, id), eq(schema.orders.status, current.status)))
+        .returning({ id: schema.orders.id });
+      if (!updated) return false;
       await tx.insert(schema.orderEvents).values({
         orderId: id, status, title,
         description: status === "ready_for_pickup" ? "Your groceries are ready. Use the collection code shown in your order to collect them." : null,
         createdAt: now,
       });
+      return true;
     });
+    if (!transitioned) return c.json({ error: "The order status changed while this update was being saved. Refresh and try again." }, 409);
     return c.json({ success: true }, 200);
-  });
