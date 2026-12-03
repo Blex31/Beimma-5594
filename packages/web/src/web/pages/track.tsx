@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { Layout } from "../components/Layout";
+import { getStoredCustomer } from "../lib/customer-auth";
 import { useParams, Link } from "wouter";
 
 import { Phone, Star, Package, Truck, CheckCircle, Clock, ChefHat, Store, MapPin } from "lucide-react";
@@ -14,6 +15,8 @@ const STATUS_STEPS = [
 
 export default function TrackPage() {
   const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const customer = getStoredCustomer();
   const { data, isLoading } = useQuery({
     queryKey: ["order", id],
     queryFn: async () => (await api.orders[":id"].$get({ param: { id } })).json(),
@@ -43,6 +46,30 @@ export default function TrackPage() {
   }
 
   const { order, rider, items } = data;
+  const paymentStatusQ = useQuery({
+    queryKey: ["mpesa-status", id],
+    queryFn: async () => {
+      const response = await api.payments.mpesa.status[":orderId"].$get({ param: { orderId: String(id) } });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not load payment status.");
+      return payload;
+    },
+    enabled: !!order && String(order.paymentMethod || "").startsWith("mpesa"),
+    refetchInterval: query => (query.state.data as any)?.paymentStatus === "paid" ? false : 10000,
+  });
+  const retryMpesa = useMutation({
+    mutationFn: async () => {
+      const response = await api.payments.mpesa["stk-push"].$post({ json: { orderId: order.id, phoneNumber: customer?.phone || "" } as any });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not start another M-Pesa prompt.");
+      return payload;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["mpesa-status", id] });
+      await queryClient.invalidateQueries({ queryKey: ["order", id] });
+      window.alert("M-Pesa prompt sent. Enter your PIN on your phone.");
+    },
+  });
   const pickupSteps = [
     { key: "confirmed", label: "Order Confirmed", icon: <CheckCircle size={16} />, color: "#38A3A5" },
     { key: "preparing", label: "Preparing Groceries", icon: <ChefHat size={16} />, color: "#FFDA63" },
@@ -85,6 +112,22 @@ export default function TrackPage() {
               );
             })}
           </div>
+        </div>
+
+        <div className="card mb-5 p-5">
+          <h3 className="mb-3 font-bold text-gray-900">Payment</h3>
+          {order.paymentMethod === "cash_on_delivery" ? <p className="text-sm text-slate-600">Cash on delivery / collection. Payment has not been recorded yet.</p> : <>
+            <p className="text-sm font-semibold text-slate-800">{String(paymentStatusQ.data?.paymentStatus || order.paymentStatus).replaceAll("_"," ")}</p>
+            {paymentStatusQ.data?.transaction?.status === "pending" && <p className="mt-1 text-xs text-slate-500">M-Pesa prompt sent to {paymentStatusQ.data.transaction.phoneNumber || "your phone"}. Enter your M-Pesa PIN to complete payment.</p>}
+            {paymentStatusQ.data?.transaction?.receiptNumber && <p className="mt-2 text-sm font-semibold text-emerald-700">M-Pesa receipt: {paymentStatusQ.data.transaction.receiptNumber}</p>}
+            {paymentStatusQ.data?.paymentStatus === "review_required" && <p className="mt-2 text-xs text-amber-700">Safaricom reported a payment that needs manual verification. Please contact Beimma support and quote order #{order.id}.</p>}
+            {paymentStatusQ.data?.paymentStatus === "failed" && <div className="mt-3">
+              <p className="mb-2 text-xs text-red-600">The M-Pesa payment did not complete. Your order is still saved.</p>
+              {retryMpesa.isError && <p className="mb-2 text-xs text-red-600">{(retryMpesa.error as Error).message}</p>}
+              <button type="button" disabled={retryMpesa.isPending || !customer?.phone} onClick={()=>retryMpesa.mutate()} className="rounded-xl bg-[#23676A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{retryMpesa.isPending ? "Sending prompt…" : "Retry M-Pesa"}</button>
+            </div>}
+            {paymentStatusQ.isError && <p className="mt-2 text-xs text-red-600">Payment status could not be refreshed. Your order is still in your account.</p>}
+          </>}
         </div>
 
         {order.fulfilmentType === "pickup" && (
