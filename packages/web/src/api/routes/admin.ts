@@ -124,6 +124,8 @@ export const admin = new Hono()
       orderId: schema.paymentTransactions.orderId,
       amount: schema.paymentTransactions.amount,
       phoneNumber: schema.paymentTransactions.phoneNumber,
+      merchantRequestId: schema.paymentTransactions.merchantRequestId,
+      checkoutRequestId: schema.paymentTransactions.checkoutRequestId,
       status: schema.paymentTransactions.status,
       resultCode: schema.paymentTransactions.resultCode,
       resultDescription: schema.paymentTransactions.resultDescription,

@@ -476,6 +476,9 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
                         <p className="font-bold text-slate-900">Order #{payment.orderId} · KES {Number(payment.amount).toLocaleString("en-KE")}</p>
                         <p className="mt-1 text-xs text-slate-500">{payment.customerName || "Customer"}{payment.customerEmail ? " · " + payment.customerEmail : ""}</p>
                         <p className="mt-1 text-xs text-slate-500">M-Pesa phone: {payment.phoneNumber} · order status: {String(payment.orderStatus).replaceAll("_"," ")}</p>
+                        <p className="mt-1 break-all text-[11px] text-slate-400">Created: {payment.createdAt ? new Date(payment.createdAt).toLocaleString() : "Time unavailable"}</p>
+                        {payment.merchantRequestId && <p className="mt-1 break-all text-[11px] text-slate-400">Merchant request: {payment.merchantRequestId}</p>}
+                        {payment.checkoutRequestId && <p className="mt-1 break-all text-[11px] text-slate-400">Checkout request: {payment.checkoutRequestId}</p>}
                         <p className="mt-2 text-xs leading-5 text-amber-800">{payment.resultDescription || "Provider result requires manual review."}</p>
                       </div>
                       <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">Review required</span>
