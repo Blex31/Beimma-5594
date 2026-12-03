@@ -27,7 +27,7 @@ export default function CheckoutPage() {
   const [scheduledTime, setScheduledTime] = useState("");
   const [notes, setNotes] = useState("");
   const [showAddAddress, setShowAddAddress] = useState(false);
-  const [newAddress, setNewAddress] = useState({ label: "Home", street: "", city: "Nairobi", area: "" });
+  const [newAddress, setNewAddress] = useState({ label: "Home", street: "", city: "", area: "" });
 
   const pickupPointsQ = useQuery({
     queryKey: ["pickup-points"],
@@ -77,7 +77,7 @@ export default function CheckoutPage() {
       setSelectedAddress(address.id);
       await refetchAddresses();
       setShowAddAddress(false);
-      setNewAddress({ label: "Home", street: "", city: "Nairobi", area: "" });
+      setNewAddress({ label: "Home", street: "", city: "", area: "" });
     },
   });
 
@@ -188,6 +188,11 @@ export default function CheckoutPage() {
               </button>
             </div>
 
+            {addressesLoading && <p className="mb-3 py-2 text-sm text-gray-500">Loading your saved addresses…</p>}
+            {addressesError && <div role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+              {(addressesQueryError as Error).message}
+              <button type="button" onClick={() => navigate("/login")} className="ml-2 font-semibold underline">Sign in again</button>
+            </div>}
             {showAddAddress && (
               <div className="mb-4 p-4 rounded-xl bg-gray-50 space-y-3 animate-fade-up">
                 <div className="grid grid-cols-2 gap-3">
@@ -208,6 +213,11 @@ export default function CheckoutPage() {
                   <label className="text-xs font-medium text-gray-600 mb-1 block">Street Address</label>
                   <input value={newAddress.street} onChange={e => setNewAddress({ ...newAddress, street: e.target.value })}
                     placeholder="e.g. 45 Westlands Road" className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 mb-1 block">Town / City</label>
+                  <input value={newAddress.city} onChange={e => setNewAddress({ ...newAddress, city: e.target.value })}
+                    placeholder="e.g. Kitengela, Athi River, Nairobi" className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => addAddress.mutate()} disabled={!newAddress.street.trim() || !newAddress.city.trim() || addAddress.isPending}
@@ -231,7 +241,7 @@ export default function CheckoutPage() {
                       onChange={() => setSelectedAddress(addr.id)} className="mt-1" style={{ accentColor: "#38A3A5" }} />
                     <div>
                       <p className="font-semibold text-sm text-gray-900">{addr.label}</p>
-                      <p className="text-sm text-gray-500">{addr.street}, {addr.area || addr.city}</p>
+                      <p className="text-sm text-gray-500">{addr.street}, {addr.area ? addr.area + ", " : ""}{addr.city}</p>
                       {addr.isDefault && <span className="badge badge-green mt-1">Default</span>}
                     </div>
                   </label>

@@ -189,7 +189,7 @@ export const orders = new Hono()
       if (message === "PRODUCT_MISSING") return c.json({ error: "A product in your cart is no longer available." }, 409);
       if (message === "INVALID_CART_QUANTITY") return c.json({ error: "A cart quantity is invalid." }, 400);
       if (message === "PICKUP_POINT_UNAVAILABLE") return c.json({ error: "That pickup point is no longer available." }, 409);
-      if (message === "PICKUP_SLOT_FULL") return c.json({ error: "That collection slot has just filled up. Please choose another time." }, 409);
+      if (message.includes("PICKUP_SLOT_FULL")) return c.json({ error: "That collection slot has just filled up. Please choose another time." }, 409);
       if (message.startsWith("INSUFFICIENT_STOCK:")) {
         const parts = message.split(":");
         return c.json({ error: "Not enough stock for " + parts[1] + ". Available: " + parts[2] + "." }, 409);
