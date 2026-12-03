@@ -23,7 +23,7 @@ export default function BusinessQuotePage() {
     mutationFn:async()=>{
       const items = (cart.data?.items ?? []).map((item:any)=>({productId:item.productId ?? item.product?.id,quantity:Number(item.quantity)}));
       const token = getCustomerToken();
-      if (!token) throw new Error("Sign in with your Mama Mboga or business account before requesting bulk pricing.");
+      if (!token) throw new Error("Sign in with your business or organisation account before requesting bulk pricing.");
       const response = await fetch("/api/business/quote-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -53,18 +53,18 @@ export default function BusinessQuotePage() {
     </div>
   </Layout>;
 
-  if (!customer || customer.accountType !== "mama_mboga") return <Layout>
+  if (!customer || customer.accountType !== "organisation") return <Layout>
     <div className="mx-auto max-w-xl rounded-2xl border border-[#B5DDDA] bg-white p-7 text-center">
       <div className="text-4xl">🥬</div>
       <h1 className="mt-3 text-2xl font-bold text-slate-900">Business account required</h1>
-      <p className="mt-2 text-sm leading-6 text-slate-600">Bulk quotation requests are only available to signed-in Mama Mboga and business customers. Create a business account or sign in to continue.</p>
+      <p className="mt-2 text-sm leading-6 text-slate-600">Bulk quotation requests are only available to signed-in business and organisation customers. Create a business account or sign in to continue.</p>
       <div className="mt-5 flex justify-center gap-3"><Link to="/signup" className="rounded-xl bg-[#23676A] px-5 py-3 text-sm font-bold text-white">Create business account</Link><Link to="/login" className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700">Sign in</Link></div>
     </div>
   </Layout>;
 
   return <Layout>
     <div className="mb-5"><Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#23676A]"><ArrowLeft size={16}/> Back to shopping</Link></div>
-    <div className="mb-7 max-w-3xl"><p className="text-xs font-bold uppercase tracking-widest text-[#38A3A5]">Business supply · Mama Mboga</p><h1 className="mt-2 text-3xl font-bold text-slate-900">Request bulk pricing for your shop</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">Send Beimma the products and quantities you need. We will follow up to confirm the current availability, volume pricing and delivery or collection arrangements.</p></div>
+    <div className="mb-7 max-w-3xl"><p className="text-xs font-bold uppercase tracking-widest text-[#38A3A5]">Business supply · Business / organisation</p><h1 className="mt-2 text-3xl font-bold text-slate-900">Request bulk pricing for your shop</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">Send Beimma the products and quantities you need. We will follow up to confirm the current availability, volume pricing and delivery or collection arrangements.</p></div>
     <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <h2 className="mb-4 flex items-center gap-2 font-bold"><Store size={18} className="text-[#38A3A5]"/>Your business details</h2>

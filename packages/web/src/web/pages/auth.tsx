@@ -6,7 +6,7 @@ import { saveCustomerSession } from "../lib/customer-auth";
 import { setCustomerMode } from "../lib/customer-mode";
 
 const inputClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-[#38A3A5] focus:ring-2 focus:ring-[#38A3A5]/10";
-type AccountType = "retail" | "mama_mboga";
+type AccountType = "individual" | "organisation";
 
 export default function AuthPage() {
   const [location, navigate] = useLocation();
@@ -18,7 +18,10 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [businessType, setBusinessType] = useState("market_stall");
+  const [businessType, setBusinessType] = useState("market_trader");
+  const [legalForm, setLegalForm] = useState("sole_proprietor");
+  const [identifierType, setIdentifierType] = useState("");
+  const [identifierValue, setIdentifierValue] = useState("");
   const [businessLocation, setBusinessLocation] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -44,7 +47,7 @@ export default function AuthPage() {
       const endpoint = isLogin ? "/api/auth/login" : "/api/auth/register";
       const body = isLogin
         ? { email, password }
-        : { accountType, fullName, email, phone, password, businessName, businessType, businessLocation };
+        : { accountType, fullName, email, phone, password, businessName, organisationType: businessType, legalForm, identifierType, identifierValue, businessLocation };
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -53,7 +56,7 @@ export default function AuthPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "We could not complete your request.");
       saveCustomerSession(result.token, result.user);
-      setCustomerMode(result.user.accountType);
+      setCustomerMode(result.user.accountType === "organisation" ? "mama_mboga" : "retail");
       navigate("/");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Something went wrong. Please try again.");
@@ -98,17 +101,17 @@ export default function AuthPage() {
 
             {!isLogin && (
               <div className="mb-6 grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={() => setAccountType("retail")} className={`rounded-2xl border p-4 text-left transition ${accountType === "retail" ? "border-[#38A3A5] bg-[#E6F2EF] ring-2 ring-[#38A3A5]/10" : "border-slate-200 hover:border-[#B5DDDA]"}`}>
+                <button type="button" onClick={() => setAccountType("individual")} className={`rounded-2xl border p-4 text-left transition ${accountType === "individual" ? "border-[#38A3A5] bg-[#E6F2EF] ring-2 ring-[#38A3A5]/10" : "border-slate-200 hover:border-[#B5DDDA]"}`}>
                   <span className="text-2xl">🏡</span>
-                  <span className="mt-2 block font-bold text-slate-900">Retail customer</span>
-                  <span className="mt-1 block text-xs leading-5 text-slate-600">I am buying fresh produce for my home or family.</span>
-                  <span className="mt-3 block text-xs font-bold text-[#23676A]">{accountType === "retail" ? "SELECTED" : "Choose retail"}</span>
+                  <span className="mt-2 block font-bold text-slate-900">Individual / Household</span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-600">I am buying groceries for my home or family.</span>
+                  <span className="mt-3 block text-xs font-bold text-[#23676A]">{accountType === "individual" ? "SELECTED" : "Choose retail"}</span>
                 </button>
-                <button type="button" onClick={() => setAccountType("mama_mboga")} className={`rounded-2xl border p-4 text-left transition ${accountType === "mama_mboga" ? "border-[#38A3A5] bg-[#E6F2EF] ring-2 ring-[#38A3A5]/10" : "border-slate-200 hover:border-[#B5DDDA]"}`}>
+                <button type="button" onClick={() => setAccountType("organisation")} className={`rounded-2xl border p-4 text-left transition ${accountType === "organisation" ? "border-[#38A3A5] bg-[#E6F2EF] ring-2 ring-[#38A3A5]/10" : "border-slate-200 hover:border-[#B5DDDA]"}`}>
                   <span className="text-2xl">🥬</span>
-                  <span className="mt-2 block font-bold text-slate-900">Mama Mboga / Business</span>
-                  <span className="mt-1 block text-xs leading-5 text-slate-600">I buy produce for a shop, stall, restaurant or business.</span>
-                  <span className="mt-3 block text-xs font-bold text-[#23676A]">{accountType === "mama_mboga" ? "SELECTED" : "Choose business"}</span>
+                  <span className="mt-2 block font-bold text-slate-900">Business / Organisation</span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-600">I am buying for a shop, hotel, restaurant, school, hospital or other organisation.</span>
+                  <span className="mt-3 block text-xs font-bold text-[#23676A]">{accountType === "organisation" ? "SELECTED" : "Choose business"}</span>
                 </button>
               </div>
             )}
@@ -122,13 +125,18 @@ export default function AuthPage() {
               <label className="block text-sm font-semibold text-slate-700">Email address<input autoComplete="email" required type="email" value={email} onChange={e=>setEmail(e.target.value)} className={inputClass} placeholder="you@example.com"/></label>
               {!isLogin && <label className="block text-sm font-semibold text-slate-700">Phone number<input autoComplete="tel" required type="tel" value={phone} onChange={e=>setPhone(e.target.value)} className={inputClass} placeholder="+254 7XX XXX XXX"/></label>}
 
-              {!isLogin && accountType === "mama_mboga" && (
+              {!isLogin && accountType === "organisation" && (
                 <div className="space-y-4 rounded-2xl border border-[#B5DDDA] bg-[#F7FBF9] p-4">
-                  <div><p className="font-bold text-slate-900">Your business details</p><p className="mt-1 text-xs leading-5 text-slate-500">We use these details to review your business account and help with restocking.</p></div>
-                  <label className="block text-sm font-semibold text-slate-700">Shop / business name<input required maxLength={120} value={businessName} onChange={e=>setBusinessName(e.target.value)} className={inputClass} placeholder="e.g. Wendo Fresh Veg"/></label>
-                  <label className="block text-sm font-semibold text-slate-700">Type of business<select value={businessType} onChange={e=>setBusinessType(e.target.value)} className={inputClass}><option value="market_stall">Market stall / Mama Mboga</option><option value="grocery_shop">Grocery shop / kiosk</option><option value="restaurant">Restaurant / food vendor</option><option value="retailer">Produce retailer</option><option value="other">Other small business</option></select></label>
-                  <label className="block text-sm font-semibold text-slate-700">Market / town / shop location<input required maxLength={160} value={businessLocation} onChange={e=>setBusinessLocation(e.target.value)} className={inputClass} placeholder="e.g. Kitengela market, Athi River"/></label>
-                  <p className="text-xs leading-5 text-[#23676A]">Business accounts are created as Pending review. Beimma will review your details before enabling approved business pricing. You can still sign in while your account is being reviewed.</p>
+                  <div><p className="font-bold text-slate-900">Organisation details</p><p className="mt-1 text-xs leading-5 text-slate-500">This covers informal traders, registered businesses and institutions. Beimma creates a permanent Business ID for your organisation.</p></div>
+                  <label className="block text-sm font-semibold text-slate-700">Organisation / trading name<input required maxLength={120} value={businessName} onChange={e=>setBusinessName(e.target.value)} className={inputClass} placeholder="e.g. Wendo Fresh Veg or Acacia Hotel"/></label>
+                  <label className="block text-sm font-semibold text-slate-700">Organisation category<select value={businessType} onChange={e=>setBusinessType(e.target.value)} className={inputClass}><option value="market_trader">Market trader / Mama Mboga</option><option value="grocery_shop">Grocery shop / kiosk</option><option value="retail_shop">Retail shop / supermarket</option><option value="hotel">Hotel / lodge</option><option value="restaurant">Restaurant / café</option><option value="school">School / college / university</option><option value="hospital">Hospital / healthcare facility</option><option value="caterer">Caterer / food vendor</option><option value="ngo_office">NGO / office / institution</option><option value="other">Other organisation</option></select></label>
+                  <label className="block text-sm font-semibold text-slate-700">Legal form<select value={legalForm} onChange={e=>setLegalForm(e.target.value)} className={inputClass}><option value="sole_proprietor">Sole proprietor</option><option value="registered_business_name">Registered business name</option><option value="partnership">Partnership</option><option value="limited_company">Limited company</option><option value="institution">Institution / public body</option><option value="informal">Informal / not registered</option><option value="not_stated">Not sure</option></select></label>
+                  <label className="block text-sm font-semibold text-slate-700">County / town / operating area<input required maxLength={160} value={businessLocation} onChange={e=>setBusinessLocation(e.target.value)} className={inputClass} placeholder="e.g. Kitengela, Kajiado County"/></label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-semibold text-slate-700">Registration / licence type (optional)<select value={identifierType} onChange={e=>setIdentifierType(e.target.value)} className={inputClass}><option value="">Not available / verify manually</option><option value="brs_business_name">BRS business registration</option><option value="brs_company">BRS company number</option><option value="kra_pin">KRA PIN</option><option value="tra_licence">TRA tourism licence</option><option value="institutional_registration">Institutional registration / licence</option><option value="county_permit">County business permit</option><option value="other">Other official identifier</option></select></label>
+                    <label className="block text-sm font-semibold text-slate-700">Identifier number<input maxLength={100} value={identifierValue} onChange={e=>setIdentifierValue(e.target.value)} className={inputClass} placeholder="Enter number if available"/></label>
+                  </div>
+                  <p className="text-xs leading-5 text-[#23676A]">An external registration number is not mandatory for every trader. If you do not have one, Beimma can review your account manually. Wholesale prices are only enabled after approval.</p>
                 </div>
               )}
 

@@ -63,7 +63,7 @@ export function Navbar() {
 
           {/* Right */}
           <div className="flex items-center gap-3">
-            <Link to={customer ? "/profile" : "/signup"}><button className="hidden md:inline-flex rounded-full border border-[#B5DDDA] bg-[#E6F2EF] px-3 py-2 text-xs font-semibold text-[#23676A]">{customer ? (customer.accountType === "mama_mboga" ? "My business account" : "My retail account") : "Sign up / Sign in"}</button></Link>
+            <Link to={customer ? "/profile" : "/signup"}><button className="hidden md:inline-flex rounded-full border border-[#B5DDDA] bg-[#E6F2EF] px-3 py-2 text-xs font-semibold text-[#23676A]">{customer ? (customer.accountType === "organisation" ? "My business account" : "My household account") : "Sign up / Sign in"}</button></Link>
             <Link to="/orders">
               <button className="hidden sm:flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#23676A] transition-colors font-medium">
                 <MapPin size={16} />
