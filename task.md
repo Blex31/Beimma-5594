@@ -1,83 +1,127 @@
-# Beimma App Build Progress
+# Beimma — implementation and release checklist
 
 ## Product direction
 
-Beimma is an agricultural procurement, wholesale, distribution and retail business. Beimma purchases produce from suppliers, owns/controls stock and sells to business buyers and consumers.
+Beimma is a Kenya-focused grocery procurement, wholesale, distribution and household shopping platform. It buys from approved suppliers, controls stock and sells to household customers and business/institution buyers. Suppliers remain internal procurement records; this is not a farmer-facing marketplace.
 
-There is no farmer-facing platform or supplier self-service portal. Supplier records are internal procurement data managed by Beimma staff.
+## Merged foundation on main
 
-## Implemented on feature branch
+- [x] Procurement and inventory foundation merged in PR #1.
+- [x] Customer registration foundation merged in PR #2.
+- [x] Expo workspace dependency/CI correction merged in PR #3.
+- [x] Main branch protected from the current feature work; current customer and fulfilment changes remain in PR #4.
 
-- [x] Existing web storefront and Expo mobile customer app retained.
-- [x] Beimma name and brand direction applied across the web storefront/delivery screens and the full Expo customer ordering flow.
-- [x] Internal supplier directory.
-- [x] Purchase orders with product lines, quantity, purchase cost, expected delivery and transport cost.
-- [x] Goods receipts with receiver, accepted/rejected quantity, batch reference and rejection reason.
-- [x] Rejected quantities are recorded but are not added to available inventory.
-- [x] Inventory summary, low-stock attention and recent movement history.
-- [x] Web admin product form captures retail price, wholesale price and reorder level.
-- [x] Newly created catalogue products explicitly start with zero stock.
-- [x] Cart validates available stock.
-- [x] Checkout deducts stock in the order transaction and records a sale movement.
-- [x] Eligible pre-dispatch cancellation restores stock and records a reversal.
-- [x] Public product and cart payloads omit internal wholesale prices.
-- [x] Purchase order screen supports multiple product lines.
-- [x] Expo app config uses available image assets and valid iOS bundle identifier.
-- [x] Expo dependencies aligned to SDK 54 and native peer dependencies added.
-- [x] CI added for web typecheck/build and Expo TypeScript/Expo Doctor.
-- [x] Retail and Mama Mboga shopping-mode selector on web and Expo customer home.
-- [x] Web shopping preference saved in browser storage; Expo selection shared across screens for the current app session.
-- [x] Customer catalogue and cart messaging change by shopping mode.
-- [x] Weight-based products use 0.5 kg/litre quantity steps; piece-based products use whole units.
-- [x] Mama Mboga restock basket can be submitted as a bulk pricing enquiry with business name, contact, phone, market/town, fulfilment preference and notes.
-- [x] Enquiries are stored with product/quantity snapshots and a reference number; submitting an enquiry does not reserve stock or lock a price.
-- [x] Procurement dashboard includes a business-enquiry inbox with pending/contacted/quoted/closed statuses.
-- [x] Generic hard-coded promo banners replaced with distinct household retail and Mama Mboga entry cards.
+## Implemented on feature branch — PR #4
 
-## Verified checks
+### Customer identity and pricing
+- [x] Top-level Individual / Household and Business / Organisation accounts.
+- [x] Organisation categories include market trader/Mama Mboga, grocery and retail shop, hotel, restaurant, school, hospital, caterer, NGO/office and other.
+- [x] Legal-form capture and optional relevant external identifier capture.
+- [x] Server-generated Beimma Business ID.
+- [x] Existing Mama Mboga records migrate to market-trader organisations.
+- [x] External business identifiers stored separately from Beimma's ID.
+- [x] Organisation owner membership record created.
+- [x] Organisation approval workflow in staff dashboard.
+- [x] Wholesale access is a separate staff-controlled entitlement.
+- [x] Server applies trade pricing only to approved organisations whose wholesale entitlement is enabled.
+- [x] Bulk quotation access is available to organisation accounts rather than only the old Mama Mboga category.
 
-- [x] Web workspace typecheck and production build passed in GitHub Actions.
-- [x] Expo TypeScript check passed in GitHub Actions.
-- [x] Expo Doctor passed in GitHub Actions after dependency, config and workspace install corrections.
-- [x] Previous full CI after procurement, customer quote API, retail/Mama Mboga home and cart changes passed (run 46760130185, commit 063d810).
-- [ ] Android/iOS EAS preview builds.
-- [ ] Real-device testing.
+### Authentication, ownership and staff protection
+- [x] Customer registration, login, current-user and logout API.
+- [x] PBKDF2 password hashing and hashed session token storage.
+- [x] SecureStore persistence for native customer sessions.
+- [x] Native app restores customer session before opening authenticated screens.
+- [x] Customer login has an initial in-memory rate limit (5 attempts/email and 25/IP per 15 minutes).
+- [x] Orders are created against the authenticated customer; body-supplied customer IDs are not trusted.
+- [x] Order lists and order details are scoped to the authenticated customer.
+- [x] Saved addresses are scoped to the authenticated customer.
+- [x] Native API sends customer Bearer tokens and uses a persisted per-install cart session.
+- [x] Mobile logout attempts server-side session revocation before clearing local secure storage.
+- [x] Staff token gate protects admin, procurement, rider management, seed and order status mutation APIs.
+- [x] Staff dashboard includes token unlock and lock controls.
+- [x] Demo seed API requires both staff auth and explicit demo-seed environment flag.
+- [x] New database startup creates category scaffolding only; it no longer seeds fake products, prices, sample riders or sample addresses.
 
-## Priority work remaining
+### Household meal planner
+- [x] Kenyan recipe catalogue and ingredient quantities per person.
+- [x] Seven-day lunch and dinner calendar on web and native mobile.
+- [x] Skip meals and set household servings.
+- [x] Save meal plans by customer and week.
+- [x] Combine duplicate ingredients across selected recipes.
+- [x] Match ingredients to Beimma catalogue products and current stock.
+- [x] Show unavailable/low-stock/not-listed ingredients and possible alternatives.
+- [x] Web planner lets the customer select matched products/substitutes before adding eligible items to cart.
+- [x] Native planner can add available matching products to cart.
+- [ ] Native planner needs per-ingredient substitute selection (web currently has the richer selector).
+- [ ] Improve product unit/pack-size conversions (e.g. bunch vs kg, tray vs piece, 500 ml vs litre).
+- [ ] Allow customers to mark pantry items they already have.
+- [ ] Review recipes, portion assumptions and household preferences with Beimma.
 
-1. **Security and access:** sign-in, sessions and role-based authorization for admin and procurement APIs. These endpoints are not safe to expose publicly until secured.
-2. **Warehouse operations:** locations, stock by warehouse, transfers, dispatch allocation and returns.
-3. **Quality and costing:** grading, expiry, spoilage/wastage, batch traceability and landed-cost allocation.
-4. **Wholesale customer accounts:** approval workflow, minimum order quantities, customer-specific price lists, quotations and credit/invoice handling.
-5. **Distribution:** delivery zones, route planning, proof of delivery and delivery-cost tracking.
-6. **Payments:** Kenya payment integration and verified payment state.
-7. **USSD ordering:** a separate low-bandwidth customer channel using the same catalogue, pricing and stock rules.
-8. **Mobile experience:** apply the full Beimma design system to all Expo screens, test on Android/iOS devices and configure EAS project ownership.
-9. **Release:** staging migrations, environment variables, domains, production deployment and store submission.
+### Local pickup and order fulfilment
+- [x] Pickup point schema and staff create/edit/activate/deactivate API.
+- [x] Staff pickup-point management tab.
+- [x] Public active pickup-point directory and collection-slot availability endpoint.
+- [x] Slot availability uses Kenya local date validation and per-slot capacity.
+- [x] Checkout supports home delivery or local pickup on web and mobile.
+- [x] Pickup checkout requires a selected active location, future date and available slot.
+- [x] Pickup capacity rechecked during order creation.
+- [x] Collection code generated for pickup orders.
+- [x] Staff order status transitions include Ready for collection.
+- [x] Staff confirm collection with the customer's code.
+- [x] Customer tracking shows real order status, pickup address/date/slot and collection code only when ready.
+- [x] Removed demo "simulate next status", fictional rider and simulated map from customer tracking.
+- [ ] Add real pickup point addresses, contacts, operating hours and capacity; none have been invented or preloaded.
+- [ ] Add dedicated slot reservation/locking records for robust concurrent booking.
+- [ ] Add collection-ready SMS/push/email and staff handover audit record.
+- [ ] Configure real delivery zones, scheduling and pricing (current delivery fee is a fixed KES 50).
 
-## Release safeguards
+### Checkout and payments
+- [x] Authenticated order creation and saved-address ownership check.
+- [x] Server-side stock validation and decrement retained.
+- [x] Delivery vs pickup fulfilment persisted on the order.
+- [x] Pickup orders do not incur the delivery fee or rider assignment.
+- [x] Checkout only advertises cash on delivery while it is the only enabled method.
+- [x] M-Pesa is no longer shown as available before integration exists.
+- [ ] Implement M-Pesa/Daraja STK Push, callback signature/validation and idempotent payment status updates.
+- [ ] Implement COD handover/collection payment marking and reconciliation.
+- [ ] Implement failed-payment, refund and dispute workflows.
+- [ ] Implement payment receipts and customer confirmation messages.
 
-- Keep the default `main` branch and production database untouched during development.
-- Do not deploy admin/procurement routes or the business-enquiry inbox to a public environment before adding authentication and authorization; quote requests contain customer contact details.
-- Do not claim the mobile app is store-ready until EAS builds and device checks pass.
-- Replace the current preview API URL in the Expo config before any public release.\n- A Mama Mboga quote enquiry is not an accepted order: stock is not reserved, wholesale rates are not exposed, and prices/fulfilment remain subject to staff confirmation.
+### Environment and release safety
+- [x] Remove the hard-coded mobile preview API URL; use EXPO_PUBLIC_API_URL.
+- [x] Add environment placeholders to .env.example.
+- [x] Add a server-side staff token environment variable placeholder.
+- [x] Disable automatic insertion of fake demo products/prices/riders/addresses on new database startup.
+- [ ] Configure staging database, deploy-time secrets and production API URL.
+- [ ] Run database initialisation/migrations on a disposable staging copy and verify legacy data migration.
+- [ ] Replace shared staff token with individual staff accounts, roles, permission checks and audit trail.
+- [ ] Add email/phone verification, password reset and abuse-resistant durable rate limiting.
+- [ ] Add staff member invites and business organisation multi-user management.
+- [ ] Add integration/unit tests for auth, ownership, pricing, inventory, pickup capacity and status transitions.
+- [ ] Build Android and iOS previews and test on physical devices.
+- [ ] Configure production domain, monitoring, backups and production deployment.
 
+## CI verification
 
-## Customer account registration milestone
+The latest CI result must be confirmed against the current PR #4 head before merging. Required jobs:
+- Web typecheck and production build.
+- Expo TypeScript and Expo Doctor.
 
-- [x] Add distinct Retail and Mama Mboga / Business account types.
-- [x] Capture customer name, email, phone and password at registration.
-- [x] Capture shop name, business type and market/town for Mama Mboga sign-up.
-- [x] Store account type and business review status in the database.
-- [x] Add password hashing, token-based sign-in, current-user and sign-out endpoints.
-- [x] Connect web sign-up, sign-in, account profile and account-type-aware home navigation.
-- [x] Connect mobile sign-up/sign-in and show the account type in the customer profile.
-- [x] Require a signed-in Mama Mboga account before submitting a business quote request.
-- [ ] Add secure native session persistence for Android/iOS.
-- [ ] Add email/phone verification, password reset and authentication rate limiting.
-- [ ] Add staff-authenticated business account review and approval controls.
-- [ ] Associate checkout orders and saved addresses with authenticated customer IDs.
-- [ ] Add tests for registration, login, role enforcement and expired sessions.
-- [ ] Verify Android/iOS builds and test registration on real devices.
+A green CI result does not substitute for staging migration, secret configuration or real-device testing.
 
-Customer account sign-up is not a public-release-ready auth system until the remaining security, staff approval, device persistence and end-to-end checks above are complete.
+## Later operational/product phases
+
+- [ ] Warehouse/collection locations and stock-by-location.
+- [ ] Stock transfers and dispatch allocation.
+- [ ] Expiry, batch/lot traceability, quality grading and spoilage.
+- [ ] Returns, write-offs and replacement workflows.
+- [ ] Landed-cost allocation and supplier performance reporting.
+- [ ] Recurring wholesale procurement and customer-specific price lists.
+- [ ] Credit terms, invoicing and organisation member roles.
+- [ ] USSD ordering using the same prices, stock and order lifecycle.
+- [ ] Nutrition/allergen data, dietary preferences and verified recipe content.
+- [ ] Pantry check and reusable household meal plans.
+
+## Release rule
+
+PR #4 is a feature branch, not production. Do not merge or deploy until the staging DB migration, secrets, verified real catalogue/pickup data, payment design and device validation are complete. Keep production database credentials and main unchanged during this feature development.
