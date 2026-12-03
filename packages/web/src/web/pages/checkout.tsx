@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
 import { Layout } from "../components/Layout";
+import { getStoredCustomer } from "../lib/customer-auth";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { MapPin, Tag, Clock, Plus, CheckCircle, X, Store, CalendarDays, Truck } from "lucide-react";
@@ -28,6 +29,16 @@ export default function CheckoutPage() {
   const [notes, setNotes] = useState("");
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [newAddress, setNewAddress] = useState({ label: "Home", street: "", city: "", area: "" });
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"cash_on_delivery" | "mpesa">("cash_on_delivery");
+  const [mpesaPhone, setMpesaPhone] = useState(() => getStoredCustomer()?.phone || "");
+
+  const mpesaConfigQ = useQuery({
+    queryKey: ["mpesa-config"],
+    queryFn: async () => {
+      const response = await api.payments.mpesa.config.$get();
+      return response.json() as any;
+    },
+  });
 
   const pickupPointsQ = useQuery({
     queryKey: ["pickup-points"],
@@ -102,9 +113,24 @@ export default function CheckoutPage() {
       if (!payload.order?.id) throw new Error("Beimma did not return an order reference. Please check your order history before retrying.");
       return payload;
     },
-    onSuccess: (data: any) => {
+    onSuccess: async (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["cart", sessionId] });
       queryClient.invalidateQueries({ queryKey: ["orders"] });
+      if (selectedPaymentMethod === "mpesa") {
+        try {
+          const response = await api.payments.mpesa["stk-push"].$post({
+            json: { orderId: data.order.id, phoneNumber: mpesaPhone } as any,
+          });
+          const payload = await response.json() as any;
+          if (!response.ok) {
+            window.alert("Order #" + data.order.id + " was created, but M-Pesa could not start. It remains available for cash on delivery. " + (payload.error || ""));
+          } else {
+            window.alert("M-Pesa prompt sent. Enter your M-Pesa PIN on your phone. Your order will show as paid after Safaricom confirms it.");
+          }
+        } catch {
+          window.alert("Order #" + data.order.id + " was created, but Beimma could not contact M-Pesa. The order remains available for cash on delivery.");
+        }
+      }
       navigate(`/track/${data.order.id}`);
     },
   });
@@ -125,8 +151,11 @@ export default function CheckoutPage() {
   const subtotal = cartData?.subtotal || 0;
   const deliveryFee = fulfilmentType === "pickup" ? 0 : 50;
   const discount = promoResult?.valid ? promoResult.discount : 0;
-  const total = subtotal + deliveryFee - discount;
-  const canPlaceOrder = fulfilmentType === "delivery" ? !!selectedAddress : !!selectedPickupPoint && !!pickupSlot && !!(pickupAvailabilityQ.data as any)?.slots?.some((slot:any)=>slot.slot===pickupSlot && slot.available);
+  const total = Math.round(subtotal + deliveryFee - discount);
+  const digits = mpesaPhone.replace(/\D/g, "");
+  const validMpesaPhone = /^(?:254[17]\d{8}|0[17]\d{8}|[17]\d{8})$/.test(digits);
+  const canFulfil = fulfilmentType === "delivery" ? !!selectedAddress : !!selectedPickupPoint && !!pickupSlot && !!(pickupAvailabilityQ.data as any)?.slots?.some((slot:any)=>slot.slot===pickupSlot && slot.available);
+  const canPlaceOrder = canFulfil && (selectedPaymentMethod === "cash_on_delivery" || (!!mpesaConfigQ.data?.available && validMpesaPhone));
   const addresses = addrData?.addresses || [];
 
   if (items.length === 0) {
@@ -285,6 +314,27 @@ export default function CheckoutPage() {
             <label className="mt-3 block text-xs font-medium text-gray-600">Collection notes (optional)<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="e.g. Another household member will collect" className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm"/></label>
           </div>}
 
+          {/* Payment Method */}
+          <div className="card p-5">
+            <h3 className="mb-3 font-bold text-gray-900">Payment method</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={() => setSelectedPaymentMethod("cash_on_delivery")} className={"rounded-xl border p-4 text-left " + (selectedPaymentMethod === "cash_on_delivery" ? "border-[#38A3A5] bg-[#E6F2EF]" : "border-gray-200")}>
+                <span className="block font-semibold text-slate-900">Cash on delivery / collection</span>
+                <span className="mt-1 block text-xs text-slate-500">Pay when your groceries arrive or when you collect them.</span>
+              </button>
+              <button type="button" disabled={!mpesaConfigQ.data?.available} onClick={() => setSelectedPaymentMethod("mpesa")} className={"rounded-xl border p-4 text-left " + (selectedPaymentMethod === "mpesa" ? "border-[#38A3A5] bg-[#E6F2EF]" : "border-gray-200") + (!mpesaConfigQ.data?.available ? " cursor-not-allowed opacity-50" : "")}>
+                <span className="block font-semibold text-slate-900">M-Pesa</span>
+                <span className="mt-1 block text-xs text-slate-500">{mpesaConfigQ.isLoading ? "Checking availability…" : mpesaConfigQ.data?.available ? "Receive an STK Push on your phone." : "Not configured by Beimma yet."}</span>
+              </button>
+            </div>
+            {selectedPaymentMethod === "mpesa" && <div className="mt-4">
+              <label className="block text-xs font-semibold text-slate-600">M-Pesa phone number</label>
+              <input type="tel" autoComplete="tel" value={mpesaPhone} onChange={event=>setMpesaPhone(event.target.value)} placeholder="e.g. 0712 345 678" className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-3 text-sm"/>
+              <p className="mt-2 text-xs text-slate-500">The payment prompt is sent to this Kenyan number. Beimma marks the order paid only after Safaricom confirms the matching payment.</p>
+              {!validMpesaPhone && mpesaPhone.trim() && <p className="mt-1 text-xs text-red-600">Enter a valid Kenyan M-Pesa number.</p>}
+            </div>}
+          </div>
+
           {/* Promo Code */}
           <div className="card p-5">
             <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">
@@ -365,7 +415,7 @@ export default function CheckoutPage() {
               <p className="text-xs text-center text-gray-400 mt-2">{fulfilmentType === "delivery" ? "Please select a delivery address." : "Choose a pickup point and an available collection slot."}</p>
             )}
             {placeOrder.isError && <p role="alert" className="mt-3 text-xs text-center text-red-600">{(placeOrder.error as Error).message}</p>}
-            <p className="mt-2 text-center text-xs text-gray-400">Cash on delivery is enabled. M-Pesa will appear when the payment integration is configured.</p>
+            <p className="mt-2 text-center text-xs text-gray-400">{selectedPaymentMethod === "mpesa" ? "Order total is rounded to the nearest whole KES for M-Pesa." : "Cash on delivery is available."}</p>
           </div>
         </div>
       </div>
