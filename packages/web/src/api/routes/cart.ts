@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq, and } from "drizzle-orm";
+import { getAuthenticatedCustomer } from "../auth";
 
 const customerProduct = (product: typeof schema.products.$inferSelect | undefined) => {
   if (!product) return null;
@@ -11,11 +12,13 @@ const customerProduct = (product: typeof schema.products.$inferSelect | undefine
 
 export const cart = new Hono()
   .get("/:sessionId", async (c) => {
+    const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
+    const wholesaleEnabled = customer?.accountType === "organisation" && customer.approvalStatus === "approved" && customer.wholesaleEnabled === true;
     const sessionId = c.req.param("sessionId");
     const items = await db.select().from(schema.cartItems).where(eq(schema.cartItems.sessionId, sessionId));
     const enriched = await Promise.all(items.map(async (item) => {
       const [product] = await db.select().from(schema.products).where(eq(schema.products.id, item.productId!));
-      return { ...item, product: customerProduct(product) };
+      return { ...item, product: product ? { ...customerProduct(product), price: wholesaleEnabled && product.wholesalePrice !== null ? product.wholesalePrice : product.price } : null };
     }));
     const categoryIds = [...new Set(enriched.map((item) => item.product?.categoryId).filter(Boolean))] as number[];
     const cartProductIds = enriched.map((item) => item.product?.id);

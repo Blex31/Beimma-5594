@@ -77,6 +77,8 @@ export const orders = new Hono()
       const [point] = await db.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, pickupPointId)).limit(1);
       if (!point || !point.isActive) return c.json({ error: "That pickup point is no longer available." }, 409);
     }
+    const wholesaleEnabled = customer.accountType === "organisation" &&
+      customer.approvalStatus === "approved" && customer.wholesaleEnabled === true;
     const [availableRider] = fulfilmentType === "delivery"
       ? await db.select().from(schema.riders).where(eq(schema.riders.status, "available"))
       : [];
@@ -109,7 +111,7 @@ export const orders = new Hono()
           if (bookings.length >= point.capacityPerSlot) throw new Error("PICKUP_SLOT_FULL");
         }
 
-        const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.item.quantity, 0);
+        const subtotal = lines.reduce((sum, line) => sum + (wholesaleEnabled && line.product.wholesalePrice !== null ? line.product.wholesalePrice : line.product.price) * line.item.quantity, 0);
         let discount = 0;
         let validPromo: typeof schema.promoCodes.$inferSelect | null = null;
         if (promoCode) {
@@ -143,7 +145,7 @@ export const orders = new Hono()
           const { wholesalePrice: _internalWholesalePrice, ...publicSnapshot } = line.product;
           await tx.insert(schema.orderItems).values({
             orderId: created.id, productId: line.product.id,
-            productSnapshot: JSON.stringify(publicSnapshot), quantity: line.item.quantity, price: line.product.price,
+            productSnapshot: JSON.stringify(publicSnapshot), quantity: line.item.quantity, price: wholesaleEnabled && line.product.wholesalePrice !== null ? line.product.wholesalePrice : line.product.price,
           });
           await tx.insert(schema.stockMovements).values({
             productId: line.product.id, movementType: "sale", quantityChange: -line.item.quantity,
