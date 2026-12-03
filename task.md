@@ -83,8 +83,8 @@ Beimma is a Kenya-focused household and business grocery e-commerce platform wit
 - [x] Keep Gemini calls on the server through authenticated Hono endpoints; add server-only GEMINI_API_KEY and configurable GEMINI_MODEL.
 - [x] Validate AI JSON against Zod schemas, apply per-customer in-memory rate limits, timeouts and graceful provider-error responses.
 - [x] Match generated ingredients against the live catalogue, current stock, published customer price, supported sale units and deterministic measured-pack conversions; flag missing or incompatible matches.
-- [ ] Build the customer-facing AI cooking screens for web and Expo mobile, including editable week suggestions and clear product-selection controls.
-- [ ] Let customers review and confirm matched products before adding them to the cart; AI must never silently create products, claim stock or submit orders.
+- [x] Build the customer-facing AI Kitchen screens for web and Expo mobile, including editable week suggestions and clear product-selection controls.
+- [x] Let customers review and confirm matched products before adding them to the cart; AI never silently creates products, claims stock or submits orders.
 - [ ] Capture dietary preferences and allergies only when supplied by the customer; use conservative warnings and do not make unsupported allergen-free or medical claims.
 - [ ] Add regression tests for cart input validation, recipe output validation, ingredient matching, pack conversions, allergy restrictions, provider failure and cart-add revalidation.
 - [ ] Replace in-memory AI rate limits with durable per-customer controls before public launch.
