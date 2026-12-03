@@ -158,59 +158,76 @@ export const admin = new Hono()
       return c.json({ error: "Enter the M-Pesa receipt number verified in the Safaricom portal." }, 400);
     }
 
-    let orderId: number | null = null;
-    await db.transaction(async (tx) => {
-      const [payment] = await tx.select().from(schema.paymentTransactions)
-        .where(eq(schema.paymentTransactions.id, id)).limit(1);
-      if (!payment || payment.status !== "review_required") throw new Error("PAYMENT_REVIEW_NOT_OPEN");
-      orderId = payment.orderId;
-      const [order] = await tx.select().from(schema.orders)
-        .where(eq(schema.orders.id, payment.orderId)).limit(1);
-      if (!order) throw new Error("PAYMENT_ORDER_NOT_FOUND");
-      if (decision === "paid" && order.status === "cancelled") throw new Error("CANCELLED_ORDER_PAYMENT");
-      if (order.paymentStatus === "paid") throw new Error("ORDER_ALREADY_PAID");
-
-      const [claimed] = await tx.update(schema.paymentTransactions).set({
-        status: decision,
-        ...(decision === "paid" ? { mpesaReceiptNumber: receiptNumber, paidAt: new Date(), resultCode: "0" } : { resultCode: "MANUAL_FAILED" }),
-        resultDescription: "Manually reconciled by authorised staff: " + note,
-        updatedAt: new Date(),
-      }).where(and(
-        eq(schema.paymentTransactions.id, id),
-        eq(schema.paymentTransactions.status, "review_required"),
-      )).returning({ id: schema.paymentTransactions.id });
-      if (!claimed) throw new Error("PAYMENT_REVIEW_NOT_OPEN");
-
-      if (decision === "paid") {
-        const [updatedOrder] = await tx.update(schema.orders).set({
-          paymentMethod: "mpesa", paymentStatus: "paid", updatedAt: new Date(),
-        }).where(and(
-          eq(schema.orders.id, payment.orderId),
-          ne(schema.orders.status, "cancelled"),
-          ne(schema.orders.paymentStatus, "paid"),
-        )).returning({ id: schema.orders.id });
-        if (!updatedOrder) throw new Error("ORDER_ALREADY_PAID");
-      } else {
-        await tx.update(schema.orders).set({
-          paymentMethod: "mpesa_failed", paymentStatus: "failed", updatedAt: new Date(),
-        }).where(and(
-          eq(schema.orders.id, payment.orderId),
-          ne(schema.orders.paymentStatus, "paid"),
-        ));
-      }
-    }).catch((error) => {
-      const message = String(error);
-      if (message.includes("PAYMENT_REVIEW_NOT_OPEN")) throw new Error("PAYMENT_REVIEW_NOT_OPEN");
-      if (message.includes("PAYMENT_ORDER_NOT_FOUND")) throw new Error("PAYMENT_ORDER_NOT_FOUND");
-      if (message.includes("CANCELLED_ORDER_PAYMENT")) throw new Error("CANCELLED_ORDER_PAYMENT");
-      if (message.includes("ORDER_ALREADY_PAID")) throw new Error("ORDER_ALREADY_PAID");
-      throw error;
-    }).catch((error) => { throw error; });
-
     const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
-    await recordStaffAudit(actor, "mpesa_payment_manually_reconciled", "payment_transaction", id, {
-      orderId, decision, receiptNumber: decision === "paid" ? receiptNumber : undefined, note,
-    });
+    if (!actor) return c.json({ error: "Staff sign-in is required." }, 401);
+    let resolvedOrderId: number | null = null;
+    try {
+      await db.transaction(async (tx) => {
+        const [payment] = await tx.select().from(schema.paymentTransactions)
+          .where(eq(schema.paymentTransactions.id, id)).limit(1);
+        if (!payment || payment.status !== "review_required") throw new Error("PAYMENT_REVIEW_NOT_OPEN");
+        resolvedOrderId = payment.orderId;
+        const [order] = await tx.select().from(schema.orders)
+          .where(eq(schema.orders.id, payment.orderId)).limit(1);
+        if (!order) throw new Error("PAYMENT_ORDER_NOT_FOUND");
+        if (decision === "paid" && order.status === "cancelled") throw new Error("CANCELLED_ORDER_PAYMENT");
+        if (order.paymentStatus === "paid") throw new Error("ORDER_ALREADY_PAID");
+
+        const [claimed] = await tx.update(schema.paymentTransactions).set({
+          status: decision,
+          ...(decision === "paid"
+            ? { mpesaReceiptNumber: receiptNumber, paidAt: new Date(), resultCode: "0" }
+            : { resultCode: "MANUAL_FAILED" }),
+          resultDescription: "Manually reconciled by authorised staff: " + note,
+          updatedAt: new Date(),
+        }).where(and(
+          eq(schema.paymentTransactions.id, id),
+          eq(schema.paymentTransactions.status, "review_required"),
+        )).returning({ id: schema.paymentTransactions.id });
+        if (!claimed) throw new Error("PAYMENT_REVIEW_NOT_OPEN");
+
+        if (decision === "paid") {
+          const [updatedOrder] = await tx.update(schema.orders).set({
+            paymentMethod: "mpesa", paymentStatus: "paid", updatedAt: new Date(),
+          }).where(and(
+            eq(schema.orders.id, payment.orderId),
+            ne(schema.orders.status, "cancelled"),
+            ne(schema.orders.paymentStatus, "paid"),
+          )).returning({ id: schema.orders.id });
+          if (!updatedOrder) throw new Error("ORDER_ALREADY_PAID");
+        } else {
+          await tx.update(schema.orders).set({
+            paymentMethod: "mpesa_failed", paymentStatus: "failed", updatedAt: new Date(),
+          }).where(and(
+            eq(schema.orders.id, payment.orderId),
+            ne(schema.orders.paymentStatus, "paid"),
+          ));
+        }
+
+        await tx.insert(schema.staffAuditLogs).values({
+          staffId: actor.id,
+          staffEmail: actor.email,
+          action: "mpesa_payment_manually_reconciled",
+          entityType: "payment_transaction",
+          entityId: id,
+          metadataJson: JSON.stringify({
+            orderId: payment.orderId,
+            decision,
+            receiptNumber: decision === "paid" ? receiptNumber : undefined,
+            note,
+          }),
+          createdAt: new Date(),
+        });
+      });
+    } catch (error) {
+      const message = String(error);
+      if (message.includes("PAYMENT_REVIEW_NOT_OPEN")) return c.json({ error: "This payment has already been resolved. Refresh the review queue." }, 409);
+      if (message.includes("PAYMENT_ORDER_NOT_FOUND")) return c.json({ error: "The linked order no longer exists." }, 404);
+      if (message.includes("CANCELLED_ORDER_PAYMENT")) return c.json({ error: "This order was cancelled. Use the refund/reversal process rather than marking it paid." }, 409);
+      if (message.includes("ORDER_ALREADY_PAID")) return c.json({ error: "The order has already been marked paid." }, 409);
+      throw error;
+    }
+
     return c.json({ success: true, status: decision }, 200);
   })
   .get("/products", async (c) => {
