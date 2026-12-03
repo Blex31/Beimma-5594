@@ -60,6 +60,20 @@ export const admin = new Hono()
     }));
     return c.json({ accounts: enriched }, 200);
   })
+  .patch("/customer-identifiers/:id/verification", async (c) => {
+    const id = c.req.param("id");
+    const body = await c.req.json().catch(() => null);
+    const status = typeof body?.verificationStatus === "string" ? body.verificationStatus : "";
+    if (!["pending", "verified", "rejected"].includes(status)) {
+      return c.json({ error: "Choose pending, verified or rejected for this identifier." }, 400);
+    }
+    const [identifier] = await db.select().from(schema.businessIdentifiers)
+      .where(eq(schema.businessIdentifiers.id, id)).limit(1);
+    if (!identifier) return c.json({ error: "Business identifier not found." }, 404);
+    await db.update(schema.businessIdentifiers).set({ verificationStatus: status })
+      .where(eq(schema.businessIdentifiers.id, id));
+    return c.json({ success: true, verificationStatus: status }, 200);
+  })
   .patch("/customer-accounts/:id/approval", async (c) => {
     const id = c.req.param("id");
     const body = await c.req.json().catch(() => null);
@@ -75,6 +89,13 @@ export const admin = new Hono()
       .where(eq(schema.customerAccounts.id, id)).limit(1);
     if (!account || account.accountType !== "organisation") return c.json({ error: "Organisation account not found." }, 404);
     const nextStatus = status || account.approvalStatus;
+    if (nextStatus === "approved") {
+      const identifiers = await db.select().from(schema.businessIdentifiers)
+        .where(eq(schema.businessIdentifiers.customerId, id));
+      if (identifiers.some((identifier) => identifier.verificationStatus !== "verified")) {
+        return c.json({ error: "Verify all submitted business identifiers before approving this organisation." }, 409);
+      }
+    }
     const nextWholesale = body?.wholesaleEnabled === undefined ? account.wholesaleEnabled : body.wholesaleEnabled;
     if (nextWholesale && nextStatus !== "approved") {
       return c.json({ error: "Approve the organisation before enabling trade pricing." }, 409);

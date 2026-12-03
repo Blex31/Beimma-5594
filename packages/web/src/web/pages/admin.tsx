@@ -136,6 +136,19 @@ function AdminDashboard() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["pickup-points"] }),
   });
 
+  const updateBusinessIdentifier = useMutation({
+    mutationFn: async ({ id, verificationStatus }: { id: string; verificationStatus: string }) => {
+      const response = await api.admin["customer-identifiers"][":id"].verification.$patch({
+        param: { id }, json: { verificationStatus } as any,
+      });
+      if (!response.ok) {
+        const payload = await response.json() as any;
+        throw new Error(payload.error || "Business identifier could not be updated.");
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-customer-accounts"] }),
+  });
+
   const TABS = [
     { key: "overview", label: "Overview", icon: <TrendingUp size={16} /> },
     { key: "orders", label: "Orders", icon: <ShoppingBag size={16} /> },
@@ -355,7 +368,7 @@ function AdminDashboard() {
             <div>
               <h1 className="mb-2 text-2xl font-bold text-gray-900">Business & organisation accounts</h1>
               <p className="mb-6 text-sm text-gray-500">Review traders, retailers, hotels, restaurants, schools and other organisations. Verification and wholesale pricing are separate decisions.</p>
-              {updateCustomerAccount.isError && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{(updateCustomerAccount.error as Error).message}</p>}
+              {(updateCustomerAccount.isError || updateBusinessIdentifier.isError) && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{((updateCustomerAccount.error || updateBusinessIdentifier.error) as Error).message}</p>}
               {customerAccountsQ.isLoading && <p className="py-8 text-sm text-slate-500">Loading organisation accounts…</p>}
               <div className="space-y-3">
                 {(customerAccountsQ.data as any)?.accounts?.map((account:any)=><div key={account.id} className="rounded-2xl border border-slate-100 bg-white p-4">
@@ -365,7 +378,12 @@ function AdminDashboard() {
                       <p className="mt-1 text-xs text-slate-500">{account.organisationType || account.businessType || "Uncategorised"} · {account.legalForm || "Legal form not provided"}</p>
                       <p className="mt-1 text-xs text-slate-500">{account.fullName} · {account.email} · {account.phone}</p>
                       <p className="mt-1 text-xs text-slate-500">{account.businessLocation || "Location not provided"} · {account.beimmaBusinessId || "No Beimma Business ID"}</p>
-                      {(account.identifiers || []).map((identifier:any)=><p key={identifier.id} className="mt-1 text-xs text-slate-600">{identifier.identifierType}: {identifier.identifierValue} ({identifier.verificationStatus})</p>)}
+                      {(account.identifiers || []).map((identifier:any)=><div key={identifier.id} className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                        <span>{identifier.identifierType}: {identifier.identifierValue}</span>
+                        <span className={"rounded-full px-2 py-1 font-semibold "+(identifier.verificationStatus==="verified"?"bg-emerald-50 text-emerald-700":identifier.verificationStatus==="rejected"?"bg-red-50 text-red-700":"bg-amber-50 text-amber-800")}>{identifier.verificationStatus}</span>
+                        {identifier.verificationStatus!=="verified" && <button onClick={()=>updateBusinessIdentifier.mutate({id:identifier.id,verificationStatus:"verified"})} disabled={updateBusinessIdentifier.isPending} className="rounded-md border border-emerald-200 px-2 py-1 font-semibold text-emerald-700">Mark verified</button>}
+                        {identifier.verificationStatus!=="rejected" && <button onClick={()=>updateBusinessIdentifier.mutate({id:identifier.id,verificationStatus:"rejected"})} disabled={updateBusinessIdentifier.isPending} className="rounded-md border border-red-200 px-2 py-1 font-semibold text-red-700">Mark invalid</button>}
+                      </div>)}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">{String(account.approvalStatus).replaceAll("_"," ")}</span>
