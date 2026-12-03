@@ -71,7 +71,7 @@ Important customer/API routes include:
 - /signup and /login: customer registration and login.
 - /meal-planner: weekly lunch/dinner planner.
 - /business-quote: business bulk-pricing enquiry.
-- /admin: staff dashboard (token-protected).
+- /admin: staff email/password sign-in and role-aware operations dashboard.
 - /admin/procurement: internal supplier, purchase order and inventory workflow.
 
 API feature groups include /api/auth, /api/orders, /api/addresses, /api/meal-planner, /api/pickup-points, /api/admin, /api/procurement, /api/riders and /api/seed.
@@ -91,19 +91,21 @@ Copy .env.example to .env for local development and configure values for the env
 Required operational values:
 - DATABASE_URL: LibSQL/Turso URL (or file:local.db for a local database).
 - DATABASE_AUTH_TOKEN: database token when required by the database provider.
-- BEIMMA_STAFF_API_TOKEN: server-side staff API token. Do not put this value in public frontend configuration.
+- BEIMMA_BOOTSTRAP_ADMIN_NAME, BEIMMA_BOOTSTRAP_ADMIN_EMAIL and BEIMMA_BOOTSTRAP_ADMIN_PASSWORD: one-time initial owner provisioning values. The password must be at least 14 characters.
 - EXPO_PUBLIC_API_URL: base URL of the API environment the Expo app should call.
 - WEBSITE_URL: deployed website origin where applicable.
 
 The native app reads EXPO_PUBLIC_API_URL; the previous hard-coded preview URL has been removed. Set this variable in the Expo build/runtime environment before device builds.
 
-Admin, procurement, rider management, demo seeding and order-status mutation endpoints require the server-side staff token. The current shared-token gate is an interim control, not a full staff identity, RBAC or audit system. Do not deploy it as the long-term staff security design.
+Staff access uses named database accounts and 12-hour sessions. Roles are owner, admin, procurement, fulfilment and viewer. The owner can create staff accounts, assign roles, activate/deactivate users and inspect the latest 100 audit events. Admin, procurement, rider, pickup, seed and order-status APIs enforce role-specific access; sensitive changes write staff audit records.
+
+On the first API start, the application creates an owner only when there are no staff accounts and all three BEIMMA_BOOTSTRAP_ADMIN_* values are configured. After confirming that owner can sign in, remove those bootstrap values from the deployment environment. Do not leave the bootstrap password configured for ongoing runtime use. Staff self-registration is disabled. Staff password reset, MFA and invitation email delivery still need implementation.
 
 ### Demo data
 
 A new database receives category records only. Startup does not create fake product prices, demo stock, sample riders or placeholder customer addresses.
 
-The explicit /api/seed endpoint creates demo data only when both staff authentication is valid and BEIMMA_ALLOW_DEMO_SEED=true. Set that flag only for a disposable development database. Keep it false in staging and production.
+The explicit /api/seed endpoint creates demo data only when an owner or administrator is signed in and BEIMMA_ALLOW_DEMO_SEED=true. Set that flag only for a disposable development database. Keep it false in staging and production.
 
 ## Verification and release gates
 
@@ -113,7 +115,7 @@ GitHub Actions checks:
 
 A passing CI run is not the same as a production release. Before launch:
 1. Set up an isolated staging database and run the additive schema initialisation/migration checks against a backup or disposable copy.
-2. Configure the staff token and replace the interim shared-token system with named staff accounts, granular roles and audit logs.
+2. Provision the initial owner through one-time bootstrap variables, remove those variables after first sign-in, and test the named staff roles and audit trail.
 3. Add real Kenyan pickup locations, contact numbers, opening days and slot capacities.
 4. Implement and test M-Pesa/Daraja, callback validation, payment reconciliation and refunds.
 5. Configure SMS/email/push providers for verification, password reset and order notifications.

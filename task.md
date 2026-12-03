@@ -39,8 +39,12 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Saved addresses are scoped to the authenticated customer.
 - [x] Native API sends customer Bearer tokens and uses a persisted per-install cart session.
 - [x] Mobile logout attempts server-side session revocation before clearing local secure storage.
-- [x] Staff token gate protects admin, procurement, rider management, seed and order status mutation APIs.
-- [x] Staff dashboard includes token unlock and lock controls.
+- [x] Add staff account, 12-hour staff session and staff audit-log tables.
+- [x] Add one-time environment bootstrap for the first owner; no default password or public staff registration.
+- [x] Add named staff email/password sign-in, rate limiting, session validation and server-side logout revocation.
+- [x] Enforce owner, admin, procurement, fulfilment and viewer roles across staff API groups.
+- [x] Add owner-only staff account creation, role assignment, activation/deactivation and recent audit-log UI.
+- [x] Record staff sign-ins/logouts, staff account changes, identifier verification, organisation approvals, wholesale entitlement changes, product changes, pickup-point changes and order status/collection handovers.
 - [x] Demo seed API requires both staff auth and explicit demo-seed environment flag.
 - [x] New database startup creates category scaffolding only; it no longer seeds fake products, prices, sample riders or sample addresses.
 
@@ -101,14 +105,14 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 ### Environment and release safety
 - [x] Remove the hard-coded mobile preview API URL; use EXPO_PUBLIC_API_URL.
 - [x] Add environment placeholders to .env.example.
-- [x] Add a server-side staff token environment variable placeholder.
+- [x] Add one-time bootstrap owner environment placeholders and demo-seed safety flag.
 - [x] Disable automatic insertion of fake demo products/prices/riders/addresses on new database startup.
 - [ ] Configure staging database, deploy-time secrets and production API URL.
 - [ ] Run database initialisation/migrations on a disposable staging copy and verify legacy data migration.
-- [ ] Replace shared staff token with individual staff accounts, roles, permission checks and audit trail.
+- [ ] Add staff MFA, password reset and email invitation flow; staff users are currently created by an owner using a temporary password.
 - [ ] Add email/phone verification, password reset and abuse-resistant durable rate limiting.
 - [ ] Add staff member invites and business organisation multi-user management.
-- [ ] Add integration/unit tests for auth, ownership, pricing, inventory, pickup capacity and status transitions.
+- [ ] Add integration/unit tests for customer/staff auth, role enforcement, ownership, pricing, inventory, pickup capacity and status transitions.
 - [ ] Build Android and iOS previews and test on physical devices.
 - [ ] Configure production domain, monitoring, backups and production deployment.
 
