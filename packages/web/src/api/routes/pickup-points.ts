@@ -60,6 +60,8 @@ export const pickupPoints = new Hono()
       phone: clean(body?.phone, 30) || null, instructions: clean(body?.instructions, 500) || null,
       capacityPerSlot, isActive: true, createdAt: new Date(),
     }).returning();
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "pickup_point_created", "pickup_point", point?.id, { name, county, town });
     return c.json({ pickupPoint: point }, 201);
   })
   .patch("/:id", requireStaff, async (c) => {
@@ -106,5 +108,7 @@ export const pickupPoints = new Hono()
     }
     if (!Object.keys(updates).length) return c.json({ success: true }, 200);
     await db.update(schema.pickupPoints).set(updates as any).where(eq(schema.pickupPoints.id, id));
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "pickup_point_updated", "pickup_point", id, { fields: Object.keys(updates) });
     return c.json({ success: true }, 200);
   });

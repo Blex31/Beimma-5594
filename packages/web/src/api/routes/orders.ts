@@ -277,6 +277,8 @@ export const orders = new Hono()
         return true;
       });
       if (!cancelled) return c.json({ error: "The order status changed while this update was being saved. Refresh and try again." }, 409);
+      const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+      await recordStaffAudit(actor, "order_status_updated", "order", id, { from: current.status, to: status, collectionHandover: false });
       return c.json({ success: true }, 200);
     }
     const now = new Date();
@@ -297,5 +299,9 @@ export const orders = new Hono()
       return true;
     });
     if (!transitioned) return c.json({ error: "The order status changed while this update was being saved. Refresh and try again." }, 409);
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "order_status_updated", "order", id, {
+      from: current.status, to: status, collectionHandover: current.fulfilmentType === "pickup" && status === "delivered",
+    });
     return c.json({ success: true }, 200);
   });
