@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { getAuthenticatedCustomer } from "../auth";
+import { roundedQuantity, requiredProductUnits } from "../lib/pack-units";
 
 type Ingredient = { id: string; name: string; unit: string; perPerson: number; aliases?: string[] };
 type Recipe = { id: string; name: string; category: string; ingredients: Ingredient[] };
@@ -86,38 +87,6 @@ const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"
 const SLOTS = ["lunch", "dinner"] as const;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const normalise = (value: string) => value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
-const unitAliases: Record<string, string> = {
-  bunches: "bunch", pieces: "piece", litres: "litre", liter: "litre", liters: "litre", packs: "pack",
-};
-const canonicalUnit = (unit: string) => unitAliases[unit.trim().toLowerCase()] || unit.trim().toLowerCase();
-const sameUnit = (a: string, b: string) => canonicalUnit(a) === canonicalUnit(b);
-
-function roundedQuantity(value: number, unit: string) {
-  return unit === "bunch" || unit === "piece" || unit === "pack"
-    ? Math.ceil(value)
-    : Number(value.toFixed(unit === "kg" ? 3 : 2));
-}
-
-function measuredPackSize(unit: string): { baseUnit: "kg" | "litre"; amount: number } | null {
-  const match = unit.trim().toLowerCase().replace(/\s+/g, "").match(/^(\d+(?:\.\d+)?)(g|kg|ml|l|litre|liter|litres|liters)$/);
-  if (!match) return null;
-  const amount = Number(match[1]);
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const suffix = match[2];
-  if (suffix === "g") return { baseUnit: "kg", amount: amount / 1000 };
-  if (suffix === "kg") return { baseUnit: "kg", amount };
-  if (suffix === "ml") return { baseUnit: "litre", amount: amount / 1000 };
-  return { baseUnit: "litre", amount };
-}
-
-/** Returns the number of sale units needed to cover the recipe quantity. */
-function requiredProductUnits(productUnit: string, ingredientUnit: string, required: number): number | null {
-  if (sameUnit(productUnit, ingredientUnit)) return roundedQuantity(required, canonicalUnit(ingredientUnit));
-  const pack = measuredPackSize(productUnit);
-  const base = canonicalUnit(ingredientUnit);
-  if (!pack || pack.baseUnit !== base || !["kg", "litre"].includes(base)) return null;
-  return Math.ceil(required / pack.amount - 1e-9);
-}
 
 function validWeekStart(value: string) {
   if (!datePattern.test(value)) return false;

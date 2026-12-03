@@ -5,8 +5,8 @@ import { eq, desc, and, ne, gte, lt, gt, isNull, or, sql } from "drizzle-orm";
 import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 import { randomBytes } from "node:crypto";
 import { getAuthenticatedCustomer } from "../auth";
+import { VALID_ORDER_STATUSES, isOrderStatus, canTransitionOrderStatus } from "../lib/order-transitions";
 
-const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "ready_for_pickup", "delivered", "cancelled"];
 const pickupSlots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(new Date(value + "T00:00:00Z").getTime()) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const kenyaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
@@ -221,20 +221,11 @@ export const orders = new Hono()
     const id = Number(c.req.param("id"));
     const body = await c.req.json();
     const status = typeof body?.status === "string" ? body.status : "";
-    if (!Number.isInteger(id) || id < 1 || !validStatuses.includes(status)) return c.json({ error: "Invalid order or status." }, 400);
+    if (!Number.isInteger(id) || id < 1 || !isOrderStatus(status)) return c.json({ error: "Invalid order or status." }, 400);
     const [current] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
     if (!current) return c.json({ error: "Order not found." }, 404);
     if (current.status === status) return c.json({ success: true }, 200);
-    const allowedTransitions: Record<string, string[]> = {
-      pending: ["confirmed", "cancelled"],
-      confirmed: ["preparing", "cancelled"],
-      preparing: current.fulfilmentType === "pickup" ? ["ready_for_pickup", "cancelled"] : ["out_for_delivery", "cancelled"],
-      ready_for_pickup: ["delivered"],
-      out_for_delivery: ["delivered"],
-      delivered: [],
-      cancelled: [],
-    };
-    if (!(allowedTransitions[current.status] || []).includes(status)) {
+    if (!canTransitionOrderStatus(current.status, status, current.fulfilmentType)) {
       return c.json({ error: "That order status transition is not allowed." }, 409);
     }
     if (current.fulfilmentType === "pickup" && status === "out_for_delivery") {
