@@ -89,7 +89,7 @@ export default function TrackPage() {
 
         {order.fulfilmentType === "pickup" && (
           <div className="card mb-5 rounded-2xl border border-[#B5DDDA] bg-white p-5">
-            <h3 className="mb-3 flex items-center gap-2 font-bold text-gray-900"><Store size={18} className="text-[#38A3A5}"/> Collection details</h3>
+            <h3 className="mb-3 flex items-center gap-2 font-bold text-gray-900"><Store size={18} className="text-[#38A3A5]"/> Collection details</h3>
             <p className="font-semibold text-slate-900">{pickupPoint?.name || "Beimma pickup point"}</p>
             <p className="mt-1 flex items-start gap-2 text-sm text-slate-500"><MapPin size={15} className="mt-0.5 shrink-0"/>{pickupPoint ? [pickupPoint.address,pickupPoint.area,pickupPoint.town,pickupPoint.county].filter(Boolean).join(", ") : "Pickup location details will appear here."}</p>
             <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
