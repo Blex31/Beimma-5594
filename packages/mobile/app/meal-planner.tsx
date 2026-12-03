@@ -34,6 +34,7 @@ export default function MealPlannerScreen() {
   const [plan, setPlan] = useState<Record<string, { lunch: string; dinner: string }>>(emptyPlan);
   const [editing, setEditing] = useState<{ day: string; slot: "lunch" | "dinner" } | null>(null);
   const [showGroceries, setShowGroceries] = useState(false);
+  const [selectedProducts, setSelectedProducts] = useState<Record<string, number>>({});
   const [notice, setNotice] = useState("");
 
   const recipesQuery = useQuery({
@@ -88,8 +89,18 @@ export default function MealPlannerScreen() {
   const addToCart = useMutation({
     mutationFn: async () => {
       const items = ((groceriesQuery.data as any)?.items || []).flatMap((item: any) => {
-        const product = (item.products || []).find((candidate: any) => candidate.canFulfil && candidate.unit === item.unit);
-        return product ? [{ productId: product.id, quantity: item.quantity }] : [];
+        const options = [...(item.products || []), ...(item.substitutions || [])]
+          .filter((candidate: any) => candidate.unit === item.unit)
+          .filter((candidate: any, index: number, all: any[]) =>
+            all.findIndex((other: any) => (other.id ?? other.productId) === (candidate.id ?? candidate.productId)) === index
+          );
+        const selectedId = selectedProducts[item.ingredientId];
+        const selected = options.find((candidate: any) => (candidate.id ?? candidate.productId) === selectedId)
+          || options.find((candidate: any) => candidate.stock >= item.quantity);
+        const productId = selected?.id ?? selected?.productId;
+        return selected && productId && selected.stock >= item.quantity
+          ? [{ productId, quantity: item.quantity }]
+          : [];
       });
       if (!items.length) throw new Error("There are no fully available matching products to add yet.");
       const response = await api["meal-planner"]["my-plan"]["add-to-cart"].$post({
@@ -173,18 +184,40 @@ export default function MealPlannerScreen() {
 
       {showGroceries && <View style={{ marginTop: 18 }}>
         <Text style={{ marginBottom: 8, fontSize: 18, fontWeight: "bold", color: "#111827" }}>Your weekly grocery list</Text>
-        {(groceriesQuery.data as any)?.items?.map((item: any) => <View key={item.ingredientId} style={[card, { marginBottom: 8 }]}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: "bold", color: "#111827" }}>{item.name}</Text>
-              <Text style={{ marginTop: 3, fontSize: 10, color: "#64748b" }}>Used in {item.usedInMeals} meals</Text>
-              <Text style={{ marginTop: 5, fontSize: 10, color: item.availability === "in_stock" ? "#047857" : "#b45309" }}>{String(item.availability).replaceAll("_"," ")}</Text>
-              {item.substitutions?.length > 0 && <Text style={{ marginTop: 4, fontSize: 10, color: "#64748b" }}>Alternatives: {item.substitutions.map((p:any)=>p.name).join(", ")}</Text>}
+        {(groceriesQuery.data as any)?.items?.map((item: any) => {
+          const options = [...(item.products || []), ...(item.substitutions || [])]
+            .filter((candidate: any) => candidate.unit === item.unit)
+            .filter((candidate: any, index: number, all: any[]) =>
+              all.findIndex((other: any) => (other.id ?? other.productId) === (candidate.id ?? candidate.productId)) === index
+            );
+          const defaultOption = options.find((candidate: any) => candidate.stock >= item.quantity);
+          const selectedId = selectedProducts[item.ingredientId] ?? (defaultOption?.id ?? defaultOption?.productId ?? 0);
+          return <View key={item.ingredientId} style={[card, { marginBottom: 8 }]}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: "bold", color: "#111827" }}>{item.name}</Text>
+                <Text style={{ marginTop: 3, fontSize: 10, color: "#64748b" }}>Used in {item.usedInMeals} meals</Text>
+                <Text style={{ marginTop: 5, fontSize: 10, color: item.availability === "in_stock" ? "#047857" : "#b45309" }}>{String(item.availability).replaceAll("_"," ")}</Text>
+              </View>
+              <Text style={{ fontWeight: "bold", color: "#23676A" }}>{item.quantity} {item.unit}</Text>
             </View>
-            <Text style={{ fontWeight: "bold", color: "#23676A" }}>{item.quantity} {item.unit}</Text>
-          </View>
-          {item.products?.length > 0 && <Text style={{ marginTop: 7, fontSize: 10, color: "#64748b" }}>{item.products.map((p:any)=>p.name + " (" + p.stock + " " + p.unit + ")").join(" · ")}</Text>}
-        </View>)}
+            {options.length > 0 ? <View style={{ marginTop: 10 }}>
+              <Text style={{ marginBottom: 6, fontSize: 10, color: "#64748b", fontWeight: "600" }}>Choose a product or same-unit substitute</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+                {options.map((candidate: any) => {
+                  const id = candidate.id ?? candidate.productId;
+                  const enough = candidate.stock >= item.quantity;
+                  const active = selectedId === id;
+                  return <TouchableOpacity key={id} disabled={!enough} onPress={() => setSelectedProducts(old => ({ ...old, [item.ingredientId]: id }))} style={{ maxWidth: "100%", paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: active ? "#23676A" : "#dbe3e7", backgroundColor: active ? "#E6F2EF" : "white", opacity: enough ? 1 : 0.4 }}>
+                    <Text style={{ color: "#1f2937", fontSize: 10, fontWeight: "600" }}>{candidate.name}</Text>
+                    <Text style={{ marginTop: 2, color: "#64748b", fontSize: 9 }}>{candidate.stock} {candidate.unit} · KES {Number(candidate.price || 0).toFixed(0)}</Text>
+                  </TouchableOpacity>;
+                })}
+              </View>
+              {!defaultOption && !selectedProducts[item.ingredientId] && <Text style={{ marginTop: 6, color: "#b45309", fontSize: 10 }}>No matching option currently has enough stock.</Text>}
+            </View> : <Text style={{ marginTop: 8, color: "#b45309", fontSize: 10 }}>No matching catalogue product with the required unit is available.</Text>}
+          </View>;
+        })}
         <TouchableOpacity disabled={addToCart.isPending || !(groceriesQuery.data as any)?.items?.length} onPress={() => addToCart.mutate()} style={[button, { marginTop: 5 }]}>
           {addToCart.isPending ? <ActivityIndicator color="white"/> : <Text style={{ color: "white", fontWeight: "bold" }}>Add available groceries to cart</Text>}
         </TouchableOpacity>
