@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, sql, and } from "drizzle-orm";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
@@ -120,60 +120,71 @@ export const procurement = new Hono()
 
     const now = new Date();
     const grnNumber = "BEM-GRN-" + now.getTime();
-    await db.transaction(async (tx) => {
-      const [currentPo] = await tx.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id)).limit(1);
-      if (!currentPo || currentPo.status === "received" || currentPo.status === "cancelled") {
-        throw new Error("PURCHASE_ORDER_CLOSED");
-      }
-      const currentLines = await tx.select().from(schema.purchaseOrderItems)
-        .where(eq(schema.purchaseOrderItems.purchaseOrderId, id));
-      for (const line of lines) {
-        const latest = currentLines.find((candidate) => candidate.id === line.item.id);
-        const outstanding = latest ? latest.quantityOrdered - latest.quantityReceived : -1;
-        if (!latest || line.accepted + line.rejected > outstanding + 0.000001) {
-          throw new Error("PURCHASE_ORDER_RECEIPT_CONFLICT:" + line.item.productNameSnapshot);
+    try {
+      await db.transaction(async (tx) => {
+        const [currentPo] = await tx.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id)).limit(1);
+        if (!currentPo || currentPo.status === "received" || currentPo.status === "cancelled") {
+          throw new Error("PURCHASE_ORDER_CLOSED");
         }
-      }
+        const currentLines = await tx.select().from(schema.purchaseOrderItems)
+          .where(eq(schema.purchaseOrderItems.purchaseOrderId, id));
+        for (const line of lines) {
+          const latest = currentLines.find((candidate) => candidate.id === line.item.id);
+          const outstanding = latest ? latest.quantityOrdered - latest.quantityReceived : -1;
+          if (!latest || line.accepted + line.rejected > outstanding + 0.000001) {
+            throw new Error("PURCHASE_ORDER_RECEIPT_CONFLICT:" + line.item.productNameSnapshot);
+          }
+        }
 
-      const [receipt] = await tx.insert(schema.goodsReceipts).values({
-        grnNumber, purchaseOrderId: id, receivedBy,
-        qualityStatus: lines.some((line) => line.rejected > 0) ? "accepted_with_rejections" : "accepted",
-        notes: textValue(body?.notes) || null, receivedAt: now,
-      }).returning();
+        const [receipt] = await tx.insert(schema.goodsReceipts).values({
+          grnNumber, purchaseOrderId: id, receivedBy,
+          qualityStatus: lines.some((line) => line.rejected > 0) ? "accepted_with_rejections" : "accepted",
+          notes: textValue(body?.notes) || null, receivedAt: now,
+        }).returning();
 
-      for (const line of lines) {
-        await tx.insert(schema.goodsReceiptItems).values({
-          goodsReceiptId: receipt.id, purchaseOrderItemId: line.item.id, productId: line.item.productId,
-          quantityAccepted: line.accepted, quantityRejected: line.rejected,
-          batchCode: line.batchCode, rejectionReason: line.reason,
-        });
-        const [receivedUpdate] = await tx.update(schema.purchaseOrderItems)
-          .set({ quantityReceived: sql`${schema.purchaseOrderItems.quantityReceived} + ${line.accepted + line.rejected}` })
-          .where(and(
-            eq(schema.purchaseOrderItems.id, line.item.id),
-            sql`${schema.purchaseOrderItems.quantityReceived} + ${line.accepted + line.rejected} <= ${schema.purchaseOrderItems.quantityOrdered} + 0.000001`
-          ))
-          .returning({ id: schema.purchaseOrderItems.id });
-        if (!receivedUpdate) throw new Error("PURCHASE_ORDER_RECEIPT_CONFLICT:" + line.item.productNameSnapshot);
-        if (line.accepted > 0) {
-          const [product] = await tx.select().from(schema.products).where(eq(schema.products.id, line.item.productId));
-          if (!product) throw new Error("Product was removed before goods receipt.");
-          await tx.update(schema.products)
-            .set({ stock: sql`${schema.products.stock} + ${line.accepted}` })
-            .where(eq(schema.products.id, product.id));
-          await tx.insert(schema.stockMovements).values({
-            productId: product.id, movementType: "purchase_receipt", quantityChange: line.accepted,
-            unitCost: line.item.unitCost, referenceType: "goods_receipt", referenceId: receipt.id,
-            batchCode: line.batchCode, notes: "Received against " + currentPo.poNumber, createdAt: now,
+        for (const line of lines) {
+          await tx.insert(schema.goodsReceiptItems).values({
+            goodsReceiptId: receipt.id, purchaseOrderItemId: line.item.id, productId: line.item.productId,
+            quantityAccepted: line.accepted, quantityRejected: line.rejected,
+            batchCode: line.batchCode, rejectionReason: line.reason,
           });
+          const [receivedUpdate] = await tx.update(schema.purchaseOrderItems)
+            .set({ quantityReceived: sql`${schema.purchaseOrderItems.quantityReceived} + ${line.accepted + line.rejected}` })
+            .where(and(
+              eq(schema.purchaseOrderItems.id, line.item.id),
+              sql`${schema.purchaseOrderItems.quantityReceived} + ${line.accepted + line.rejected} <= ${schema.purchaseOrderItems.quantityOrdered} + 0.000001`
+            ))
+            .returning({ id: schema.purchaseOrderItems.id });
+          if (!receivedUpdate) throw new Error("PURCHASE_ORDER_RECEIPT_CONFLICT:" + line.item.productNameSnapshot);
+          if (line.accepted > 0) {
+            const [product] = await tx.select().from(schema.products).where(eq(schema.products.id, line.item.productId));
+            if (!product) throw new Error("Product was removed before goods receipt.");
+            await tx.update(schema.products)
+              .set({ stock: sql`${schema.products.stock} + ${line.accepted}` })
+              .where(eq(schema.products.id, product.id));
+            await tx.insert(schema.stockMovements).values({
+              productId: product.id, movementType: "purchase_receipt", quantityChange: line.accepted,
+              unitCost: line.item.unitCost, referenceType: "goods_receipt", referenceId: receipt.id,
+              batchCode: line.batchCode, notes: "Received against " + currentPo.poNumber, createdAt: now,
+            });
+          }
         }
+        const refreshed = await tx.select().from(schema.purchaseOrderItems).where(eq(schema.purchaseOrderItems.purchaseOrderId, id));
+        const complete = refreshed.every((item) => item.quantityReceived >= item.quantityOrdered - 0.000001);
+        await tx.update(schema.purchaseOrders).set({
+          status: complete ? "received" : "partially_received", updatedAt: now,
+        }).where(eq(schema.purchaseOrders.id, id));
+      });
+    } catch (error) {
+      const message = String(error);
+      if (message.includes("PURCHASE_ORDER_CLOSED")) {
+        return c.json({ error: "This purchase order has already been closed." }, 409);
       }
-      const refreshed = await tx.select().from(schema.purchaseOrderItems).where(eq(schema.purchaseOrderItems.purchaseOrderId, id));
-      const complete = refreshed.every((item) => item.quantityReceived >= item.quantityOrdered - 0.000001);
-      await tx.update(schema.purchaseOrders).set({
-        status: complete ? "received" : "partially_received", updatedAt: now,
-      }).where(eq(schema.purchaseOrders.id, id));
-    });
+      if (message.includes("PURCHASE_ORDER_RECEIPT_CONFLICT")) {
+        return c.json({ error: "Another goods receipt changed this purchase-order line. Refresh the order and reconcile the remaining quantity." }, 409);
+      }
+      throw error;
+    }
     const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
     await recordStaffAudit(actor, "goods_receipt_created", "goods_receipt", grnNumber, {
       purchaseOrderId: id,
