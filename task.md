@@ -76,7 +76,7 @@ Beimma is a Kenya-focused household and business grocery e-commerce platform wit
 - [ ] Allow customers to mark pantry items they already have.
 - [ ] Review recipes, portion assumptions and household preferences with Beimma.
 
-### AI cooking and shopping assistant — API foundation restored; customer UI and verification pending
+### AI cooking and shopping assistant — web/mobile implementation complete; provider and release verification pending
 - [x] Restore the legacy **recipe suggestions from cart** API: authenticated request, 1–3 validated recipes, numeric ingredient quantities and server-derived in-basket/additional status.
 - [x] Restore the **smart shopping-list generator** API: 1–30 days, servings, preferences, dietary restrictions, customer-supplied allergies, optional KES budget and pantry items.
 - [x] Add **Suggest my week** API using only the existing Kenyan recipe IDs; the returned plan is not saved automatically.
@@ -84,9 +84,10 @@ Beimma is a Kenya-focused household and business grocery e-commerce platform wit
 - [x] Validate AI JSON against Zod schemas, apply per-customer in-memory rate limits, timeouts and graceful provider-error responses.
 - [x] Match generated ingredients against the live catalogue, current stock, published customer price, supported sale units and deterministic measured-pack conversions; flag missing or incompatible matches.
 - [x] Build the customer-facing AI Kitchen screens for web and Expo mobile, including editable week suggestions and clear product-selection controls.
-- [x] Let customers review and confirm matched products before adding them to the cart; AI never silently creates products, claims stock or submits orders.
-- [ ] Capture dietary preferences and allergies only when supplied by the customer; use conservative warnings and do not make unsupported allergen-free or medical claims.
-- [ ] Add regression tests for cart input validation, recipe output validation, ingredient matching, pack conversions, allergy restrictions, provider failure and cart-add revalidation.
+- [x] Let customers review and explicitly select matched products before adding them to the cart; AI never silently creates products, claims stock or submits orders.
+- [x] Accept dietary preferences and customer-supplied allergy/avoidance notes, apply a conservative common-ingredient name check, and clearly state this is not an allergen-safety guarantee.
+- [x] Add unit tests for catalogue-name matching, common avoidance checks and false-positive protection for maize flour versus gluten.
+- [ ] Add API integration tests for cart payload validation, recipe output validation, provider failure and cart-add revalidation.
 - [ ] Replace in-memory AI rate limits with durable per-customer controls before public launch.
 - [x] Use the earlier Beimma PWA archive as the functional reference for the two legacy AI flows. Its /ai page was a placeholder, so the current experience is being rebuilt in this app rather than copied from the old UI.
 
