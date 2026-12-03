@@ -1,11 +1,14 @@
 import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, ne } from "drizzle-orm";
 import { requireStaff } from "../staff-auth";
+import { randomBytes } from "node:crypto";
 import { getAuthenticatedCustomer } from "../auth";
 
 const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
+const pickupSlots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
+const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && Number.isFinite(new Date(value + "T00:00:00Z").getTime()) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 
 export const orders = new Hono()
   .get("/", async (c) => {
@@ -43,18 +46,36 @@ export const orders = new Hono()
     const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
     if (!sessionId) return c.json({ error: "A valid cart session is required." }, 400);
     const promoCode = typeof body?.promoCode === "string" ? body.promoCode.trim().toUpperCase() : "";
-    const addressId = body?.addressId ? Number(body.addressId) : null;
+    const fulfilmentType = body?.fulfilmentType === "pickup" ? "pickup" : "delivery";
+    const pickupPointId = body?.pickupPointId ? Number(body.pickupPointId) : null;
+    const pickupDate = typeof body?.pickupDate === "string" ? body.pickupDate : "";
+    const pickupSlot = typeof body?.pickupSlot === "string" ? body.pickupSlot : "";
+    const paymentMethod = body?.paymentMethod === "cash_on_delivery" || !body?.paymentMethod ? "cash_on_delivery" : String(body.paymentMethod);
+    if (paymentMethod !== "cash_on_delivery") return c.json({ error: "That payment method is not enabled yet. Choose cash on delivery for now." }, 400);
+    const addressId = fulfilmentType === "delivery" && body?.addressId ? Number(body.addressId) : null;
     const scheduledFor = body?.scheduledFor ? new Date(body.scheduledFor) : null;
     if (scheduledFor && Number.isNaN(scheduledFor.getTime())) return c.json({ error: "Scheduled delivery time is invalid." }, 400);
     let addressSnapshot = null;
-    if (addressId) {
+    if (fulfilmentType === "delivery") {
+      if (!addressId) return c.json({ error: "Choose a saved delivery address." }, 400);
       const [address] = await db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
       if (!address || address.userId !== customer.id) return c.json({ error: "Delivery address not found." }, 404);
       addressSnapshot = JSON.stringify(address);
     }
-    const [availableRider] = await db.select().from(schema.riders).where(eq(schema.riders.status, "available"));
+    if (fulfilmentType === "pickup") {
+      if (!pickupPointId || !Number.isInteger(pickupPointId) || !validDate(pickupDate) || !pickupSlots.includes(pickupSlot)) {
+        return c.json({ error: "Choose a pickup point, collection date and time slot." }, 400);
+      }
+      if (pickupDate < new Date().toISOString().slice(0, 10)) return c.json({ error: "Choose a future collection date." }, 400);
+      const [point] = await db.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, pickupPointId)).limit(1);
+      if (!point || !point.isActive) return c.json({ error: "That pickup point is no longer available." }, 409);
+    }
+    const [availableRider] = fulfilmentType === "delivery"
+      ? await db.select().from(schema.riders).where(eq(schema.riders.status, "available"))
+      : [];
     const now = new Date();
-    const estimatedDelivery = new Date(Date.now() + 30 * 60 * 1000);
+    const estimatedDelivery = fulfilmentType === "delivery" ? new Date(Date.now() + 30 * 60 * 1000) : null;
+    const collectionCode = fulfilmentType === "pickup" ? randomBytes(3).toString("hex").toUpperCase() : null;
 
     try {
       const order = await db.transaction(async (tx) => {
@@ -67,6 +88,18 @@ export const orders = new Hono()
           if (!Number.isFinite(item.quantity) || item.quantity <= 0) throw new Error("INVALID_CART_QUANTITY");
           if (item.quantity > product.stock) throw new Error("INSUFFICIENT_STOCK:" + product.name + ":" + product.stock);
           lines.push({ item, product });
+        }
+
+        if (fulfilmentType === "pickup" && pickupPointId) {
+          const [point] = await tx.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, pickupPointId)).limit(1);
+          if (!point || !point.isActive) throw new Error("PICKUP_POINT_UNAVAILABLE");
+          const bookings = await tx.select({ id: schema.orders.id }).from(schema.orders).where(and(
+            eq(schema.orders.pickupPointId, pickupPointId),
+            eq(schema.orders.pickupDate, pickupDate),
+            eq(schema.orders.pickupSlot, pickupSlot),
+            ne(schema.orders.status, "cancelled")
+          ));
+          if (bookings.length >= point.capacityPerSlot) throw new Error("PICKUP_SLOT_FULL");
         }
 
         const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.item.quantity, 0);
@@ -82,15 +115,19 @@ export const orders = new Hono()
           }
         }
         discount = Math.min(discount, subtotal + 50);
-        const deliveryFee = 50;
+        const deliveryFee = fulfilmentType === "pickup" ? 0 : 50;
         const total = Math.max(0, subtotal + deliveryFee - discount);
         const [created] = await tx.insert(schema.orders).values({
           userId: customer.id,
           status: "confirmed", total, subtotal, deliveryFee, discount,
           promoCode: validPromo ? validPromo.code : null,
+          fulfilmentType, pickupPointId: fulfilmentType === "pickup" ? pickupPointId : null,
+          pickupDate: fulfilmentType === "pickup" ? pickupDate : null,
+          pickupSlot: fulfilmentType === "pickup" ? pickupSlot : null,
+          collectionCode, paymentMethod, paymentStatus: "pending",
           addressId, addressSnapshot,
           scheduledFor, estimatedDelivery, notes: typeof body?.notes === "string" ? body.notes.trim() || null : null,
-          riderId: availableRider?.id || null, createdAt: now, updatedAt: now,
+          riderId: fulfilmentType === "delivery" ? (availableRider?.id || null) : null, createdAt: now, updatedAt: now,
         }).returning();
 
         for (const line of lines) {
@@ -119,6 +156,8 @@ export const orders = new Hono()
       if (message === "CART_EMPTY") return c.json({ error: "Cart is empty." }, 400);
       if (message === "PRODUCT_MISSING") return c.json({ error: "A product in your cart is no longer available." }, 409);
       if (message === "INVALID_CART_QUANTITY") return c.json({ error: "A cart quantity is invalid." }, 400);
+      if (message === "PICKUP_POINT_UNAVAILABLE") return c.json({ error: "That pickup point is no longer available." }, 409);
+      if (message === "PICKUP_SLOT_FULL") return c.json({ error: "That collection slot has just filled up. Please choose another time." }, 409);
       if (message.startsWith("INSUFFICIENT_STOCK:")) {
         const parts = message.split(":");
         return c.json({ error: "Not enough stock for " + parts[1] + ". Available: " + parts[2] + "." }, 409);
