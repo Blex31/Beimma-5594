@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../lib/api";
 import { Layout } from "../components/Layout";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { MapPin, Tag, Clock, Plus, CheckCircle, X, Store, CalendarDays, Truck } from "lucide-react";
 
@@ -46,22 +46,39 @@ export default function CheckoutPage() {
     queryFn: async () => (await api.cart[":sessionId"].$get({ param: { sessionId } })).json(),
   });
 
-  const { data: addrData, refetch: refetchAddresses } = useQuery({
+  const { data: addrData, isLoading: addressesLoading, isError: addressesError, error: addressesQueryError, refetch: refetchAddresses } = useQuery({
     queryKey: ["addresses"],
-    queryFn: async () => (await api.addresses.$get({ query: { userId: "guest" } })).json(),
-    onSuccess: (data: any) => {
-      if (!selectedAddress && data.addresses?.length > 0) {
-        const def = data.addresses.find((a: any) => a.isDefault) || data.addresses[0];
-        setSelectedAddress(def.id);
-      }
+    queryFn: async () => {
+      const response = await api.addresses.$get();
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not load your saved addresses.");
+      return payload;
     },
-  } as any);
+  });
+
+  useEffect(() => {
+    const savedAddresses = addrData?.addresses || [];
+    if (selectedAddress === null && savedAddresses.length > 0) {
+      const preferred = savedAddresses.find((address: any) => address.isDefault) || savedAddresses[0];
+      setSelectedAddress(preferred.id);
+    }
+  }, [addrData, selectedAddress]);
 
   const addAddress = useMutation({
     mutationFn: async () => {
-      await api.addresses.$post({ json: { ...newAddress, userId: "guest", isDefault: !addrData?.addresses?.length } });
+      const response = await api.addresses.$post({
+        json: { ...newAddress, isDefault: !addrData?.addresses?.length },
+      });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not save this address.");
+      return payload.address;
     },
-    onSuccess: () => { refetchAddresses(); setShowAddAddress(false); setNewAddress({ label: "Home", street: "", city: "Nairobi", area: "" }); },
+    onSuccess: async (address: any) => {
+      setSelectedAddress(address.id);
+      await refetchAddresses();
+      setShowAddAddress(false);
+      setNewAddress({ label: "Home", street: "", city: "Nairobi", area: "" });
+    },
   });
 
   const placeOrder = useMutation({
@@ -80,7 +97,10 @@ export default function CheckoutPage() {
           notes,
         },
       });
-      return res.json();
+      const payload = await res.json() as any;
+      if (!res.ok) throw new Error(payload.error || "Could not place your order.");
+      if (!payload.order?.id) throw new Error("Beimma did not return an order reference. Please check your order history before retrying.");
+      return payload;
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["cart", sessionId] });
@@ -190,12 +210,13 @@ export default function CheckoutPage() {
                     placeholder="e.g. 45 Westlands Road" className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-green-500" />
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => addAddress.mutate()} disabled={!newAddress.street || addAddress.isPending}
+                  <button onClick={() => addAddress.mutate()} disabled={!newAddress.street.trim() || !newAddress.city.trim() || addAddress.isPending}
                     className="btn-primary text-sm py-2 px-4 flex-1">
                     {addAddress.isPending ? "Saving..." : "Save Address"}
                   </button>
                   <button onClick={() => setShowAddAddress(false)} className="btn-outline text-sm py-2 px-4">Cancel</button>
                 </div>
+                {addAddress.isError && <p role="alert" className="text-xs text-red-600">{(addAddress.error as Error).message}</p>}
               </div>
             )}
 
