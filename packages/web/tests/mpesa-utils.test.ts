@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   formatDarajaTimestamp,
   isValidDarajaReceiptAmount,
+  isMatchingFinalStkResult,
+  isTrustedStkQueryResponse,
   maskKenyanPhone,
   mpesaBaseUrl,
   normalizeKenyanPhone,
@@ -42,5 +44,27 @@ describe("M-Pesa utility functions", () => {
 
   it("masks phone numbers in payment status responses", () => {
     expect(maskKenyanPhone("254712345678")).toBe("25471****678");
+  });
+});
+
+describe("STK Query trust checks", () => {
+  const valid = {
+    ResponseCode: "0",
+    CheckoutRequestID: "ws_CO_order",
+    MerchantRequestID: "merchant_order",
+    ResultCode: "0",
+  };
+
+  it("requires both stored Safaricom request identifiers to match", () => {
+    expect(isTrustedStkQueryResponse(valid, "ws_CO_order", "merchant_order")).toBe(true);
+    expect(isTrustedStkQueryResponse(valid, "ws_CO_other", "merchant_order")).toBe(false);
+    expect(isTrustedStkQueryResponse(valid, "ws_CO_order", "merchant_other")).toBe(false);
+    expect(isTrustedStkQueryResponse({ ...valid, ResponseCode: "1" }, "ws_CO_order", "merchant_order")).toBe(false);
+  });
+
+  it("requires a final query result matching the callback result", () => {
+    expect(isMatchingFinalStkResult(valid, 0)).toBe(true);
+    expect(isMatchingFinalStkResult({ ...valid, ResultCode: "1032" }, 0)).toBe(false);
+    expect(isMatchingFinalStkResult({ ...valid, ResultCode: undefined }, 0)).toBe(false);
   });
 });

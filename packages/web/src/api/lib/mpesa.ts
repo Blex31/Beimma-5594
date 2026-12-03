@@ -41,3 +41,23 @@ export function maskKenyanPhone(phone: string): string {
   if (!/^254[17]\d{8}$/.test(phone)) return "****";
   return phone.slice(0, 5) + "****" + phone.slice(-3);
 }
+export function isTrustedStkQueryResponse(
+  result: unknown,
+  checkoutRequestId: string,
+  merchantRequestId: string,
+): boolean {
+  if (!result || typeof result !== "object") return false;
+  const value = result as Record<string, unknown>;
+  return String(value.ResponseCode) === "0" &&
+    value.CheckoutRequestID === checkoutRequestId &&
+    value.MerchantRequestID === merchantRequestId;
+}
+
+export function isMatchingFinalStkResult(queryResult: unknown, callbackResultCode: unknown): boolean {
+  if (!queryResult || typeof queryResult !== "object") return false;
+  const value = queryResult as Record<string, unknown>;
+  if (value.ResultCode === undefined || value.ResultCode === null || value.ResultCode === "") return false;
+  const providerCode = Number(value.ResultCode);
+  const callbackCode = Number(callbackResultCode);
+  return Number.isFinite(providerCode) && Number.isFinite(callbackCode) && providerCode === callbackCode;
+}

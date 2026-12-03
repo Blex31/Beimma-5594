@@ -4,7 +4,7 @@ import { and, desc, eq, ne, or, lt, isNull } from "drizzle-orm";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { getAuthenticatedCustomer } from "../auth";
-import { formatDarajaTimestamp, isValidDarajaReceiptAmount, maskKenyanPhone, mpesaBaseUrl, normalizeKenyanPhone } from "../lib/mpesa";
+import { formatDarajaTimestamp, isValidDarajaReceiptAmount, isMatchingFinalStkResult, isTrustedStkQueryResponse, maskKenyanPhone, mpesaBaseUrl, normalizeKenyanPhone } from "../lib/mpesa";
 
 type DarajaConfig = {
   environment: "sandbox" | "production";
@@ -98,8 +98,7 @@ async function queryDarajaStk(config: DarajaConfig, payment: typeof schema.payme
   if (!response.ok || String(result?.ResponseCode) !== "0") {
     throw new Error("DAR AJA_QUERY_NOT_ACCEPTED");
   }
-  if (result?.CheckoutRequestID !== payment.checkoutRequestId ||
-      result?.MerchantRequestID !== payment.merchantRequestId) {
+  if (!isTrustedStkQueryResponse(result, payment.checkoutRequestId, payment.merchantRequestId)) {
     throw new Error("DAR AJA_QUERY_REFERENCE_MISMATCH");
   }
   return result as {
@@ -286,9 +285,6 @@ export const payments = new Hono()
         return c.json({ status: "pending", message: "Safaricom is still processing the payment." }, 200);
       }
       const resultCode = Number(result.ResultCode);
-      if (!Number.isFinite(resultCode)) {
-        return c.json({ status: "pending", message: "Safaricom has not returned a final payment result." }, 200);
-      }
       const description = String(result.ResultDesc || "Safaricom returned a payment result.").slice(0, 500);
       if (!Number.isFinite(resultCode)) {
         return c.json({ status: "pending", message: "Safaricom has not returned a final payment result." }, 200);
@@ -351,8 +347,11 @@ export const payments = new Hono()
     const [payment] = await db.select().from(schema.paymentTransactions)
       .where(eq(schema.paymentTransactions.orderId, orderId))
       .orderBy(desc(schema.paymentTransactions.createdAt)).limit(1);
+    const effectivePaymentStatus = payment?.status === "review_required" ? "review_required" :
+      payment?.status === "paid" ? "paid" :
+      payment?.status === "failed" ? "failed" : order.paymentStatus;
     return c.json({
-      paymentStatus: order.paymentStatus,
+      paymentStatus: effectivePaymentStatus,
       paymentMethod: order.paymentMethod,
       transaction: payment ? {
         status: payment.status,
@@ -398,8 +397,7 @@ export const payments = new Hono()
     } catch {
       return c.json({ ResultCode: 0, ResultDesc: "Acknowledged; provider verification pending." }, 200);
     }
-    const providerResultCode = Number(providerQuery.ResultCode);
-    if (!Number.isFinite(providerResultCode) || providerResultCode !== resultCode) {
+    if (!isMatchingFinalStkResult(providerQuery, callback.ResultCode)) {
       return c.json({ ResultCode: 0, ResultDesc: "Acknowledged; provider result is not final or did not match." }, 200);
     }
 
