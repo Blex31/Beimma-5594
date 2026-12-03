@@ -147,35 +147,46 @@ export const auth = new Hono()
       ? "BM-BIZ-" + randomBytes(4).toString("hex").toUpperCase()
       : null;
     try {
-      const [customer] = await db.insert(schema.customerAccounts).values({
-        id, fullName, email, phone,
-        passwordHash: hashPassword(password),
-        accountType,
-        businessName: accountType === "organisation" ? businessName : null,
-        businessType: accountType === "organisation" ? organisationType : null,
-        businessLocation: accountType === "organisation" ? businessLocation : null,
-        organisationType: accountType === "organisation" ? organisationType : null,
-        legalForm: accountType === "organisation" ? legalForm : null,
-        beimmaBusinessId,
-        approvalStatus: accountType === "organisation" ? "pending_review" : "not_required",
-        createdAt: now, updatedAt: now,
-      }).returning();
+      const registration = await db.transaction(async (tx) => {
+        const [customer] = await tx.insert(schema.customerAccounts).values({
+          id, fullName, email, phone,
+          passwordHash: hashPassword(password),
+          accountType,
+          businessName: accountType === "organisation" ? businessName : null,
+          businessType: accountType === "organisation" ? organisationType : null,
+          businessLocation: accountType === "organisation" ? businessLocation : null,
+          organisationType: accountType === "organisation" ? organisationType : null,
+          legalForm: accountType === "organisation" ? legalForm : null,
+          beimmaBusinessId,
+          approvalStatus: accountType === "organisation" ? "pending_review" : "not_required",
+          createdAt: now, updatedAt: now,
+        }).returning();
 
-      if (accountType === "organisation") {
-        await db.insert(schema.organisationMembers).values({
-          id: randomUUID(), organisationId: id, customerId: id, memberRole: "owner",
-          memberStatus: "active", createdAt: now,
-        });
-        if (identifierType && identifierValue) {
-          await db.insert(schema.businessIdentifiers).values({
-            id: randomUUID(), customerId: id, identifierType, identifierValue,
-            issuer: identifierIssuer || null, verificationStatus: "pending", createdAt: now,
+        if (accountType === "organisation") {
+          await tx.insert(schema.organisationMembers).values({
+            id: randomUUID(), organisationId: id, customerId: id, memberRole: "owner",
+            memberStatus: "active", createdAt: now,
           });
+          if (identifierType && identifierValue) {
+            await tx.insert(schema.businessIdentifiers).values({
+              id: randomUUID(), customerId: id, identifierType, identifierValue,
+              issuer: identifierIssuer || null, verificationStatus: "pending", createdAt: now,
+            });
+          }
         }
-      }
 
-      const token = await issueSession(customer.id);
-      return c.json({ token, user: toPublicCustomer(customer) }, 201);
+        const token = randomBytes(32).toString("base64url");
+        const expiresAt = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+        await tx.insert(schema.customerSessions).values({
+          id: randomUUID(),
+          customerId: id,
+          tokenHash: digestToken(token),
+          expiresAt,
+          createdAt: now,
+        });
+        return { customer, token };
+      });
+      return c.json({ token: registration.token, user: toPublicCustomer(registration.customer) }, 201);
     } catch (error) {
       if (String(error).toLowerCase().includes("unique")) {
         return c.json({ error: "An account with this email or Beimma business ID already exists. Try again." }, 409);
