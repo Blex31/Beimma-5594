@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
-import { and, desc, eq, ne, or } from "drizzle-orm";
+import { and, desc, eq, ne, or, lt, isNull } from "drizzle-orm";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { getAuthenticatedCustomer } from "../auth";
@@ -208,6 +208,120 @@ export const payments = new Hono()
       return c.json({ error: "Unable to connect to M-Pesa. Your order remains available for cash on delivery." }, 502);
     }
   })
+  .post("/mpesa/query", async (c) => {
+    const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
+    if (!customer) return c.json({ error: "Sign in to check payment status." }, 401);
+    const config = getDarajaConfig();
+    if (!config) return c.json({ error: "M-Pesa is not configured." }, 503);
+    const body = await c.req.json().catch(() => null);
+    const orderId = Number(body?.orderId);
+    if (!Number.isInteger(orderId) || orderId < 1) return c.json({ error: "Provide a valid order reference." }, 400);
+    const [order] = await db.select().from(schema.orders).where(and(
+      eq(schema.orders.id, orderId), eq(schema.orders.userId, customer.id)
+    )).limit(1);
+    if (!order) return c.json({ error: "Order not found." }, 404);
+    if (order.paymentStatus === "paid") return c.json({ status: "paid" }, 200);
+    if (order.paymentStatus === "failed" || order.paymentStatus === "review_required") {
+      return c.json({ status: order.paymentStatus }, 200);
+    }
+    const [payment] = await db.select().from(schema.paymentTransactions)
+      .where(eq(schema.paymentTransactions.orderId, orderId))
+      .orderBy(desc(schema.paymentTransactions.createdAt)).limit(1);
+    if (!payment || payment.status !== "pending" || !payment.checkoutRequestId) {
+      return c.json({ error: "There is no pending M-Pesa request to check." }, 409);
+    }
+    const now = new Date();
+    const lastUpdated = payment.updatedAt || payment.createdAt || now;
+    if (now.getTime() - lastUpdated.getTime() < 20000) {
+      return c.json({ error: "Wait a few seconds before checking this M-Pesa request again." }, 429);
+    }
+    const [claimed] = await db.update(schema.paymentTransactions).set({ updatedAt: now })
+      .where(and(
+        eq(schema.paymentTransactions.id, payment.id),
+        eq(schema.paymentTransactions.status, "pending"),
+        lt(schema.paymentTransactions.updatedAt, new Date(now.getTime() - 19999)),
+      )).returning({ id: schema.paymentTransactions.id });
+    if (!claimed) return c.json({ error: "Payment status was checked recently. Try again shortly." }, 429);
+
+    try {
+      const accessToken = await getAccessToken(config);
+      const timestamp = formatDarajaTimestamp(now);
+      const password = Buffer.from(config.shortcode + config.passkey + timestamp).toString("base64");
+      const response = await fetch(config.baseUrl + "/mpesa/stkpushquery/v1/query", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + accessToken,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          BusinessShortCode: config.shortcode,
+          Password: password,
+          Timestamp: timestamp,
+          CheckoutRequestID: payment.checkoutRequestId,
+        }),
+      });
+      const result = await response.json().catch(() => null) as any;
+      if (!response.ok || String(result?.ResponseCode) !== "0") {
+        return c.json({ error: "Safaricom could not check this request yet. Try again shortly." }, 502);
+      }
+      if (result?.CheckoutRequestID && result.CheckoutRequestID !== payment.checkoutRequestId) {
+        return c.json({ error: "Safaricom returned a different payment reference. Contact Beimma support." }, 502);
+      }
+      if (result?.ResultCode === undefined || result?.ResultCode === null || result?.ResultCode === "") {
+        return c.json({ status: "pending", message: "Safaricom is still processing the payment." }, 200);
+      }
+      const resultCode = Number(result.ResultCode);
+      const description = String(result.ResultDesc || "Safaricom returned a payment result.").slice(0, 500);
+      if (!Number.isFinite(resultCode)) {
+        return c.json({ status: "pending", message: "Safaricom has not returned a final payment result." }, 200);
+      }
+      if (resultCode === 0) {
+        await db.transaction(async (tx) => {
+          const [updatedPayment] = await tx.update(schema.paymentTransactions).set({
+            status: "paid",
+            resultCode: "0",
+            resultDescription: description,
+            paidAt: new Date(),
+            updatedAt: new Date(),
+          }).where(and(eq(schema.paymentTransactions.id, payment.id), eq(schema.paymentTransactions.status, "pending")))
+            .returning({ id: schema.paymentTransactions.id });
+          if (!updatedPayment) return;
+          const [updatedOrder] = await tx.update(schema.orders).set({
+            paymentMethod: "mpesa", paymentStatus: "paid", updatedAt: new Date(),
+          }).where(and(
+            eq(schema.orders.id, orderId),
+            ne(schema.orders.paymentStatus, "paid"),
+            ne(schema.orders.status, "cancelled"),
+          )).returning({ id: schema.orders.id });
+          if (!updatedOrder) {
+            await tx.update(schema.paymentTransactions).set({
+              status: "review_required",
+              resultDescription: "Safaricom reports a completed payment but the order is already paid or cancelled; manual review required.",
+              updatedAt: new Date(),
+            }).where(eq(schema.paymentTransactions.id, payment.id));
+          }
+        });
+        return c.json({ status: "paid", message: "Safaricom confirmed the M-Pesa payment." }, 200);
+      }
+      await db.transaction(async (tx) => {
+        const [updatedPayment] = await tx.update(schema.paymentTransactions).set({
+          status: "failed",
+          resultCode: String(result.ResultCode),
+          resultDescription: description,
+          updatedAt: new Date(),
+        }).where(and(eq(schema.paymentTransactions.id, payment.id), eq(schema.paymentTransactions.status, "pending")))
+          .returning({ id: schema.paymentTransactions.id });
+        if (!updatedPayment) return;
+        await tx.update(schema.orders).set({
+          paymentMethod: "mpesa_failed", paymentStatus: "failed", updatedAt: new Date(),
+        }).where(and(eq(schema.orders.id, orderId), ne(schema.orders.paymentStatus, "paid")));
+      });
+      return c.json({ status: "failed", message: "Safaricom did not complete this M-Pesa payment." }, 200);
+    } catch {
+      return c.json({ error: "Unable to query Safaricom right now. Try again shortly." }, 502);
+    }
+  })
   .get("/mpesa/status/:orderId", async (c) => {
     const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
     if (!customer) return c.json({ error: "Sign in to view payment status." }, 401);
@@ -245,7 +359,8 @@ export const payments = new Hono()
 
     const [payment] = await db.select().from(schema.paymentTransactions)
       .where(eq(schema.paymentTransactions.checkoutRequestId, checkoutRequestId)).limit(1);
-    if (!payment || payment.status !== "pending" || payment.merchantRequestId !== merchantRequestId) {
+    const queryAlreadyConfirmed = payment?.status === "paid" && !payment.mpesaReceiptNumber;
+    if (!payment || (payment.status !== "pending" && !queryAlreadyConfirmed) || payment.merchantRequestId !== merchantRequestId) {
       return c.json({ ResultCode: 0, ResultDesc: "Acknowledged" }, 200);
     }
 
@@ -258,6 +373,7 @@ export const payments = new Hono()
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, payment.orderId)).limit(1);
 
     if (resultCode !== 0) {
+      if (queryAlreadyConfirmed) return c.json({ ResultCode: 0, ResultDesc: "Acknowledged" }, 200);
       await db.transaction(async (tx) => {
         const [claimed] = await tx.update(schema.paymentTransactions).set({
           status: "failed", resultCode: String(callback.ResultCode), resultDescription, updatedAt: new Date(),
@@ -278,6 +394,7 @@ export const payments = new Hono()
     const validReceipt = receiptNumber.length >= 6 && receiptNumber.length <= 20;
     const canApplyPayment = !!order && order.status !== "cancelled" && order.paymentStatus !== "paid";
     if (!amountMatches || !phoneMatches || !validReceipt || !canApplyPayment) {
+      if (queryAlreadyConfirmed) return c.json({ ResultCode: 0, ResultDesc: "Acknowledged" }, 200);
       await db.update(schema.paymentTransactions).set({
         status: "review_required", resultCode: "0", resultDescription: "M-Pesa reported success, but order, amount, phone or receipt validation requires manual review.",
         updatedAt: new Date(),
@@ -290,6 +407,16 @@ export const payments = new Hono()
     }
 
     await db.transaction(async (tx) => {
+      if (queryAlreadyConfirmed) {
+        await tx.update(schema.paymentTransactions).set({
+          mpesaReceiptNumber: receiptNumber, resultDescription, updatedAt: new Date(),
+        }).where(and(
+          eq(schema.paymentTransactions.id, payment.id),
+          eq(schema.paymentTransactions.status, "paid"),
+          isNull(schema.paymentTransactions.mpesaReceiptNumber),
+        ));
+        return;
+      }
       const [claimed] = await tx.update(schema.paymentTransactions).set({
         status: "paid", mpesaReceiptNumber: receiptNumber, resultCode: "0",
         resultDescription, paidAt: new Date(), updatedAt: new Date(),
