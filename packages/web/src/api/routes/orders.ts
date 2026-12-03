@@ -6,9 +6,10 @@ import { requireStaff } from "../staff-auth";
 import { randomBytes } from "node:crypto";
 import { getAuthenticatedCustomer } from "../auth";
 
-const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
+const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "ready_for_pickup", "delivered", "cancelled"];
 const pickupSlots = ["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00"];
 const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && Number.isFinite(new Date(value + "T00:00:00Z").getTime()) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+const kenyaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
 
 export const orders = new Hono()
   .get("/", async (c) => {
@@ -30,6 +31,11 @@ export const orders = new Hono()
     if (!order || order.userId !== customer.id) return c.json({ error: "Order not found." }, 404);
     const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
     let rider = null;
+    let pickupPoint = null;
+    if (order.pickupPointId) {
+      const [point] = await db.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, order.pickupPointId));
+      pickupPoint = point || null;
+    }
     if (order.riderId) {
       const [r] = await db.select().from(schema.riders).where(eq(schema.riders.id, order.riderId));
       if (r) {
@@ -37,7 +43,8 @@ export const orders = new Hono()
         rider = { ...r, location: loc };
       }
     }
-    return c.json({ order, items, rider }, 200);
+    const safeOrder = { ...order, collectionCode: order.status === "ready_for_pickup" ? order.collectionCode : null };
+    return c.json({ order: safeOrder, items, rider, pickupPoint }, 200);
   })
   .post("/", async (c) => {
     const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
@@ -66,7 +73,7 @@ export const orders = new Hono()
       if (!pickupPointId || !Number.isInteger(pickupPointId) || !validDate(pickupDate) || !pickupSlots.includes(pickupSlot)) {
         return c.json({ error: "Choose a pickup point, collection date and time slot." }, 400);
       }
-      if (pickupDate < new Date().toISOString().slice(0, 10)) return c.json({ error: "Choose a future collection date." }, 400);
+      if (pickupDate <= kenyaToday()) return c.json({ error: "Choose a collection date from tomorrow onwards." }, 400);
       const [point] = await db.select().from(schema.pickupPoints).where(eq(schema.pickupPoints.id, pickupPointId)).limit(1);
       if (!point || !point.isActive) return c.json({ error: "That pickup point is no longer available." }, 409);
     }
@@ -172,9 +179,33 @@ export const orders = new Hono()
     if (!Number.isInteger(id) || id < 1 || !validStatuses.includes(status)) return c.json({ error: "Invalid order or status." }, 400);
     const [current] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
     if (!current) return c.json({ error: "Order not found." }, 404);
-    if (current.status === "cancelled" && status !== "cancelled") return c.json({ error: "A cancelled order cannot be reopened." }, 409);
+    if (current.status === status) return c.json({ success: true }, 200);
+    const allowedTransitions: Record<string, string[]> = {
+      pending: ["confirmed", "cancelled"],
+      confirmed: ["preparing", "cancelled"],
+      preparing: current.fulfilmentType === "pickup" ? ["ready_for_pickup", "cancelled"] : ["out_for_delivery", "cancelled"],
+      ready_for_pickup: ["delivered"],
+      out_for_delivery: ["delivered"],
+      delivered: [],
+      cancelled: [],
+    };
+    if (!(allowedTransitions[current.status] || []).includes(status)) {
+      return c.json({ error: "That order status transition is not allowed." }, 409);
+    }
+    if (current.fulfilmentType === "pickup" && status === "out_for_delivery") {
+      return c.json({ error: "Pickup orders cannot be assigned a delivery status." }, 409);
+    }
+    if (current.fulfilmentType === "delivery" && status === "ready_for_pickup") {
+      return c.json({ error: "Delivery orders cannot be marked ready for collection." }, 409);
+    }
+    if (current.fulfilmentType === "pickup" && status === "delivered") {
+      const suppliedCode = typeof body?.collectionCode === "string" ? body.collectionCode.trim().toUpperCase() : "";
+      if (!current.collectionCode || suppliedCode !== current.collectionCode) {
+        return c.json({ error: "Enter the customer's valid collection code to confirm handover." }, 400);
+      }
+    }
     if (status === "cancelled" && current.status !== "cancelled") {
-      if (["out_for_delivery", "delivered"].includes(current.status)) return c.json({ error: "This order is already in delivery. Record a return before restocking." }, 409);
+      if (["out_for_delivery", "ready_for_pickup", "delivered"].includes(current.status)) return c.json({ error: "This order is already in fulfilment. Record a return before restocking." }, 409);
       const now = new Date();
       await db.transaction(async (tx) => {
         const items = await tx.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id));
@@ -189,9 +220,22 @@ export const orders = new Hono()
           });
         }
         await tx.update(schema.orders).set({ status, updatedAt: now }).where(eq(schema.orders.id, id));
+        await tx.insert(schema.orderEvents).values({ orderId: id, status, title: "Order cancelled", description: "The order was cancelled and stock was returned.", createdAt: now });
       });
       return c.json({ success: true }, 200);
     }
-    await db.update(schema.orders).set({ status, updatedAt: new Date() }).where(eq(schema.orders.id, id));
+    const now = new Date();
+    const title = status === "ready_for_pickup" ? "Ready for collection" :
+      status === "out_for_delivery" ? "Out for delivery" :
+      status === "delivered" ? "Order handed over" :
+      status === "preparing" ? "Order being prepared" : "Order confirmed";
+    await db.transaction(async (tx) => {
+      await tx.update(schema.orders).set({ status, updatedAt: now }).where(eq(schema.orders.id, id));
+      await tx.insert(schema.orderEvents).values({
+        orderId: id, status, title,
+        description: status === "ready_for_pickup" ? "Your groceries are ready. Use the collection code shown in your order to collect them." : null,
+        createdAt: now,
+      });
+    });
     return c.json({ success: true }, 200);
   });
