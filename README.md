@@ -10,6 +10,7 @@ The platform is designed around local Kenyan buying and fulfilment. Supplier rec
 - Browse the Beimma grocery catalogue and buy for the household.
 - Save delivery addresses and view only their own order history.
 - Plan seven days of lunch and dinner using local Kenyan meal ideas.
+- Open AI Kitchen to suggest recipes from the basket, create a smart shopping list and generate an editable lunch/dinner week draft.
 - Save the meal plan for a selected week and household serving count.
 - Generate combined grocery quantities from selected recipes.
 - Match ingredients against Beimma catalogue products and current stock.
@@ -80,6 +81,7 @@ This is a Bun workspaces + Turborepo monorepo.
 Important customer/API routes include:
 - /signup and /login: customer registration and login.
 - /meal-planner: weekly lunch/dinner planner.
+- /ai-kitchen: AI Kitchen on web and Expo mobile.
 - /ai-kitchen: AI cooking assistant (cart-based recipe suggestions, smart grocery lists and editable weekly meal suggestions) when Gemini is configured.
 - /business-quote: business bulk-pricing enquiry.
 - /admin: staff email/password sign-in and role-aware operations dashboard.
