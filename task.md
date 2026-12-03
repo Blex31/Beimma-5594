@@ -103,12 +103,15 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Add an environment-gated M-Pesa/Daraja STK Push API and checkout option for web and Expo.
 - [x] Create payment transaction records before requesting an STK prompt; request acceptance alone does not mark an order paid.
 - [x] Add a customer-initiated STK Query endpoint with throttling and matching stored checkout/merchant request IDs.
+- [x] Keep ambiguous STK request timeouts in manual review rather than reverting to COD and risking a second payment.
+- [x] Allow STK Query and a verified late callback to reconcile review-state transactions when provider request IDs were saved.
 - [x] Corroborate callback results through authenticated STK Query before applying them; verify amount, phone number and receipt metadata.
 - [x] Secure the callback endpoint with a high-entropy secret path segment and do not store raw callback payloads.
 - [x] Mask M-Pesa phone numbers in customer-facing payment status responses.
 - [x] Add payment status/receipt display and a check-status action to web and mobile order tracking.
 - [x] Allow customers to retry failed STK prompts while preventing concurrent active requests for the same order.
 - [x] Add owner/admin payment review queue; manual resolution requires a verified receipt for paid decisions and a reconciliation note.
+- [x] Make manual payment resolution and its staff audit log atomic.
 - [x] Audit manual payment reconciliation actions.
 - [ ] Configure real Daraja sandbox credentials, shortcode, passkey and a public HTTPS callback URL.
 - [ ] Run end-to-end sandbox tests for successful payment, cancellation, timeout, duplicate callbacks, STK Query, mismatched amount/phone and manual review.
