@@ -250,6 +250,37 @@ export const customerAccounts = sqliteTable("customer_accounts", {
   updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });
 
+export const staffAccounts = sqliteTable("staff_accounts", {
+  id: text("id").primaryKey(),
+  fullName: text("full_name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("viewer"), // owner | admin | procurement | fulfilment | viewer
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  lastLoginAt: integer("last_login_at", { mode: "timestamp" }),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const staffSessions = sqliteTable("staff_sessions", {
+  id: text("id").primaryKey(),
+  staffId: text("staff_id").notNull().references(() => staffAccounts.id),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const staffAuditLogs = sqliteTable("staff_audit_logs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  staffId: text("staff_id").references(() => staffAccounts.id),
+  staffEmail: text("staff_email").notNull(),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id"),
+  metadataJson: text("metadata_json"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
 export const customerSessions = sqliteTable("customer_sessions", {
   id: text("id").primaryKey(),
   customerId: text("customer_id").notNull().references(() => customerAccounts.id),

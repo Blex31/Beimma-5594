@@ -181,6 +181,20 @@ const TABLE_STATEMENTS = [
     organisation_type TEXT, legal_form TEXT, beimma_business_id TEXT UNIQUE,
     approval_status TEXT NOT NULL DEFAULT 'not_required', wholesale_enabled INTEGER NOT NULL DEFAULT 0, created_at INTEGER, updated_at INTEGER
   )`,
+  `CREATE TABLE IF NOT EXISTS staff_accounts (
+    id TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'viewer',
+    is_active INTEGER NOT NULL DEFAULT 1, last_login_at INTEGER, created_at INTEGER, updated_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS staff_sessions (
+    id TEXT PRIMARY KEY, staff_id TEXT NOT NULL REFERENCES staff_accounts(id),
+    token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS staff_audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, staff_id TEXT REFERENCES staff_accounts(id),
+    staff_email TEXT NOT NULL, action TEXT NOT NULL, entity_type TEXT NOT NULL,
+    entity_id TEXT, metadata_json TEXT, created_at INTEGER
+  )`,
   `CREATE TABLE IF NOT EXISTS customer_sessions (
     id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customer_accounts(id),
     token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER
