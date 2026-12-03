@@ -32,6 +32,6 @@ describe("business identifier encryption", () => {
 
   it("retains a readable fallback for legacy plaintext records", () => {
     expect(decryptIdentifier("LEGACY-1234")).toBe("LEGACY-1234");
-    expect(maskIdentifierValue("LEGACY-1234")).toBe("••••••1234");
+    expect(maskIdentifierValue("LEGACY-1234")).toBe("•••••••1234");
   });
 });

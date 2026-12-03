@@ -23,6 +23,7 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
   const [collectionCodes, setCollectionCodes] = useState<Record<number, string>>({});
   const [newStaff, setNewStaff] = useState({ fullName: "", email: "", password: "", role: "procurement" });
   const [paymentReviewDrafts, setPaymentReviewDrafts] = useState<Record<string, { decision: "paid" | "failed"; receiptNumber: string; note: string }>>({});
+  const [revealedIdentifiers, setRevealedIdentifiers] = useState<Record<string, string>>({});
 
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
@@ -206,6 +207,19 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
       if (!response.ok) throw new Error("Pickup point could not be updated.");
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["pickup-points"] }),
+  });
+
+  const revealBusinessIdentifier = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await api.admin["customer-identifiers"][":id"].reveal.$get({ param: { id } });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Business identifier could not be revealed.");
+      return payload.identifier as { id: string; identifierValue: string };
+    },
+    onSuccess: async (identifier) => {
+      setRevealedIdentifiers(old => ({ ...old, [identifier.id]: identifier.identifierValue }));
+      await queryClient.invalidateQueries({ queryKey: ["staff-audit-logs"] });
+    },
   });
 
   const updateBusinessIdentifier = useMutation({
@@ -575,11 +589,17 @@ function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void 
                       <p className="mt-1 text-xs text-slate-500">{account.fullName} · {account.email} · {account.phone}</p>
                       <p className="mt-1 text-xs text-slate-500">{account.businessLocation || "Location not provided"} · {account.beimmaBusinessId || "No Beimma Business ID"}</p>
                       {(account.identifiers || []).map((identifier:any)=><div key={identifier.id} className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                        <span>{identifier.identifierType}: {identifier.identifierValue}</span>
+                        <span className="font-medium">{identifier.identifierType}:</span>
+                        <span className="font-mono">{revealedIdentifiers[identifier.id] || identifier.identifierValue}</span>
+                        {identifier.encryptedAtRest && <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500">Encrypted at rest</span>}
                         <span className={"rounded-full px-2 py-1 font-semibold "+(identifier.verificationStatus==="verified"?"bg-emerald-50 text-emerald-700":identifier.verificationStatus==="rejected"?"bg-red-50 text-red-700":"bg-amber-50 text-amber-800")}>{identifier.verificationStatus}</span>
-                        {identifier.verificationStatus!=="verified" && <button onClick={()=>updateBusinessIdentifier.mutate({id:identifier.id,verificationStatus:"verified"})} disabled={updateBusinessIdentifier.isPending} className="rounded-md border border-emerald-200 px-2 py-1 font-semibold text-emerald-700">Mark verified</button>}
-                        {identifier.verificationStatus!=="rejected" && <button onClick={()=>updateBusinessIdentifier.mutate({id:identifier.id,verificationStatus:"rejected"})} disabled={updateBusinessIdentifier.isPending} className="rounded-md border border-red-200 px-2 py-1 font-semibold text-red-700">Mark invalid</button>}
+                        {revealedIdentifiers[identifier.id]
+                          ? <button type="button" onClick={()=>setRevealedIdentifiers(old=>{const next={...old};delete next[identifier.id];return next;})} className="rounded-md border border-slate-200 px-2 py-1 font-semibold text-slate-600">Hide</button>
+                          : <button type="button" onClick={()=>revealBusinessIdentifier.mutate(identifier.id)} disabled={revealBusinessIdentifier.isPending} className="rounded-md border border-[#B5DDDA] px-2 py-1 font-semibold text-[#23676A]">{revealBusinessIdentifier.isPending ? "Revealing…" : "Reveal"}</button>}
+                        {identifier.verificationStatus!=="verified" && <button type="button" onClick={()=>updateBusinessIdentifier.mutate({id:identifier.id,verificationStatus:"verified"})} disabled={updateBusinessIdentifier.isPending || !revealedIdentifiers[identifier.id]} className="rounded-md border border-emerald-200 px-2 py-1 font-semibold text-emerald-700 disabled:opacity-40">Mark verified</button>}
+                        {identifier.verificationStatus!=="rejected" && <button type="button" onClick={()=>updateBusinessIdentifier.mutate({id:identifier.id,verificationStatus:"rejected"})} disabled={updateBusinessIdentifier.isPending} className="rounded-md border border-red-200 px-2 py-1 font-semibold text-red-700">Mark invalid</button>}
                       </div>)}
+                      {(revealBusinessIdentifier.isError) && <p role="alert" className="mt-2 text-xs text-red-600">{(revealBusinessIdentifier.error as Error).message}</p>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">{String(account.approvalStatus).replaceAll("_"," ")}</span>

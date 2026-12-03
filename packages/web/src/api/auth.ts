@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { db } from "./database";
 import * as schema from "./database/schema";
+import { encryptIdentifier } from "./lib/data-protection";
 
 const SESSION_DAYS = 30;
 const PASSWORD_ITERATIONS = 210_000;
