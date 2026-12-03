@@ -292,7 +292,7 @@ export const payments = new Hono()
     await db.transaction(async (tx) => {
       const [claimed] = await tx.update(schema.paymentTransactions).set({
         status: "paid", mpesaReceiptNumber: receiptNumber, resultCode: "0",
-        resultDescription, callbackJson, paidAt: new Date(), updatedAt: new Date(),
+        resultDescription, paidAt: new Date(), updatedAt: new Date(),
       }).where(and(eq(schema.paymentTransactions.id, payment.id), eq(schema.paymentTransactions.status, "pending")))
         .returning({ id: schema.paymentTransactions.id });
       if (!claimed) return;
