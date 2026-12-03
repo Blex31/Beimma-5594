@@ -99,6 +99,23 @@ const TABLE_STATEMENTS = [
     created_at INTEGER,
     updated_at INTEGER
   )`,
+  `CREATE TABLE IF NOT EXISTS payment_transactions (
+    id TEXT PRIMARY KEY,
+    order_id INTEGER NOT NULL REFERENCES orders(id),
+    provider TEXT NOT NULL DEFAULT 'mpesa',
+    amount INTEGER NOT NULL,
+    phone_number TEXT NOT NULL,
+    merchant_request_id TEXT,
+    checkout_request_id TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'initiating',
+    mpesa_receipt_number TEXT,
+    result_code TEXT,
+    result_description TEXT,
+    callback_json TEXT,
+    created_at INTEGER,
+    updated_at INTEGER,
+    paid_at INTEGER
+  )`,
   `CREATE TABLE IF NOT EXISTS order_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id INTEGER REFERENCES orders(id),

@@ -81,6 +81,24 @@ export const orders = sqliteTable("orders", {
   updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });
 
+export const paymentTransactions = sqliteTable("payment_transactions", {
+  id: text("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  provider: text("provider").notNull().default("mpesa"),
+  amount: integer("amount").notNull(),
+  phoneNumber: text("phone_number").notNull(),
+  merchantRequestId: text("merchant_request_id"),
+  checkoutRequestId: text("checkout_request_id").unique(),
+  status: text("status").notNull().default("initiating"), // initiating | pending | paid | failed | review_required
+  mpesaReceiptNumber: text("mpesa_receipt_number"),
+  resultCode: text("result_code"),
+  resultDescription: text("result_description"),
+  callbackJson: text("callback_json"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  paidAt: integer("paid_at", { mode: "timestamp" }),
+});
+
 export const orderItems = sqliteTable("order_items", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   orderId: integer("order_id").references(() => orders.id),
