@@ -139,13 +139,6 @@ export default function RiderPage() {
     </div>
   </div>;
 
-  return () => clearInterval(interval);
-  }, [riderId]);
-
-  const riders = ridersData?.riders || [];
-  const currentRider = riders.find((r: any) => r.id === riderId) || riders[0];
-  const activeOrders = (ordersData?.orders || []).filter((o: any) => ["confirmed", "preparing", "out_for_delivery"].includes(o.status));
-
   return (
     <div className="min-h-screen" style={{ background: "#f9fafb" }}>
       {/* Header */}
