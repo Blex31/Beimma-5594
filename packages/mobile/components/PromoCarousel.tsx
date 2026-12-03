@@ -48,7 +48,7 @@ const PROMO_SLIDES: PromoSlide[] = [
     subtitle: "Crisp farm greens & ripe fruits",
     ctaLabel: "Flash Deals",
     route: "/(tabs)/categories?deal=flashSale",
-    bgColor: "#15803d",
+    bgColor: "#23676A",
     image: "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600&h=320&fit=crop&auto=format&q=80",
     icon: "zap",
   },
@@ -280,7 +280,7 @@ export function PromoCarousel() {
               height: 6,
               width: idx === activeIndex ? 20 : 6,
               borderRadius: 3,
-              backgroundColor: idx === activeIndex ? "#16a34a" : "#d1d5db",
+              backgroundColor: idx === activeIndex ? "#38A3A5" : "#d1d5db",
             }}
           />
         ))}
