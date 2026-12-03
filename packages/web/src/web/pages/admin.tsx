@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { getStaffToken, saveStaffToken, clearStaffToken } from "../lib/staff-auth";
 import {
   Package, ShoppingBag, Users, TrendingUp, Truck, AlertCircle,
-  CheckCircle, Clock, Edit2, Trash2, Plus, Leaf, X
+  CheckCircle, Clock, Edit2, Trash2, Plus, Leaf, X, MapPin
 } from "lucide-react";
 
 const STATUS_COLORS: Record<string, string> = {\n  ready_for_pickup: "#0f766e",
