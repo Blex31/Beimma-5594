@@ -83,8 +83,8 @@ export default function AiKitchenScreen() {
     },
     onError: (error) => setNotice((error as Error).message),
     onSuccess: (data) => {
-      setSelectedProducts(Object.fromEntries((data.shoppingList || []).map((item: any, index: number) => [
-        String(index), item.products?.find((product: any) => product.canFulfil)?.productId || 0,
+      setSelectedProducts(Object.fromEntries((data.shoppingList || []).map((_item: any, index: number) => [
+        String(index), 0,
       ])));
       setNotice("Review the suggested quantities and product matches below.");
     },
