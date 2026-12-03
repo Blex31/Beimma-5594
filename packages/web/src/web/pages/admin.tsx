@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { Link } from "wouter";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { getStaffToken, saveStaffToken, clearStaffToken } from "../lib/staff-auth";
 import {
   Package, ShoppingBag, Users, TrendingUp, Truck, AlertCircle,
@@ -14,7 +14,7 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: "#8b5cf6", delivered: "#16a34a", cancelled: "#ef4444",
 };
 
-function AdminDashboard({ staff }: { staff: any }) {
+function AdminDashboard({ staff, onLogout }: { staff: any; onLogout: () => void }) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"overview" | "orders" | "products" | "riders" | "pickup" | "customers" | "team">("overview");
   const [showAddProduct, setShowAddProduct] = useState(false);
@@ -250,6 +250,10 @@ function AdminDashboard({ staff }: { staff: any }) {
 
         {/* Main */}
         <main className="flex-1 md:ml-56 p-5 md:p-8">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3">
+            <div><p className="text-sm font-semibold text-slate-900">{staff.fullName}</p><p className="text-xs text-slate-500">{staff.email} · {String(staff.role).replaceAll("_"," ")}</p></div>
+            <button type="button" onClick={onLogout} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Sign out</button>
+          </div>
           {/* Mobile tabs */}
           <div className="flex gap-2 mb-6 md:hidden overflow-x-auto">
             {TABS.map(t => (
@@ -580,63 +584,89 @@ function AdminDashboard({ staff }: { staff: any }) {
 
 export default function AdminPage() {
   const [token, setToken] = useState(() => getStaffToken());
-  const [draft, setDraft] = useState(() => getStaffToken());
+  const [staff, setStaff] = useState<any>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  async function unlock(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const candidate = draft.trim();
-    if (!candidate) {
-      setError("Enter the staff access token.");
-      return;
+  useEffect(() => {
+    let active = true;
+    if (!token) {
+      setStaff(null);
+      setChecking(false);
+      return () => { active = false; };
     }
     setChecking(true);
-    setError("");
-    try {
-      const response = await fetch("/api/admin/stats", {
-        headers: { Authorization: `Bearer ${candidate}` },
-      });
+    api["staff-auth"].me.$get().then(async (response) => {
+      const payload = await response.json() as any;
+      if (!active) return;
       if (!response.ok) {
-        setError(response.status === 503
-          ? "Staff access has not been configured on the server."
-          : "That staff token was not accepted.");
+        clearStaffToken();
+        setToken("");
+        setStaff(null);
+        setError(payload.error || "Your staff session has expired. Sign in again.");
         return;
       }
-      saveStaffToken(candidate);
-      setToken(candidate);
+      setStaff(payload.staff);
+      setError("");
+    }).catch(() => {
+      if (active) setError("Unable to check your staff session. Check your connection and try again.");
+    }).finally(() => {
+      if (active) setChecking(false);
+    });
+    return () => { active = false; };
+  }, [token]);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!email.trim() || !password) { setError("Enter your staff email and password."); return; }
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await api["staff-auth"].login.$post({ json: { email: email.trim(), password } });
+      const payload = await response.json() as any;
+      if (!response.ok) { setError(payload.error || "Staff sign-in failed."); return; }
+      saveStaffToken(payload.token);
+      setStaff(payload.staff);
+      setToken(payload.token);
+      setPassword("");
     } catch {
       setError("Unable to reach Beimma. Check your connection and try again.");
     } finally {
-      setChecking(false);
+      setSubmitting(false);
     }
   }
 
-  if (!token) {
-    return (
-      <main className="min-h-screen bg-[#F7F8F4] px-4 py-12">
-        <form onSubmit={unlock} className="mx-auto mt-16 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#E6F2EF] text-[#23676A]">
-            <Leaf size={24} />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Beimma staff access</h1>
-          <p className="mt-2 text-sm text-slate-600">Enter the staff access token supplied by your Beimma system administrator.</p>
-          <label htmlFor="staff-token" className="mt-6 block text-sm font-semibold text-slate-700">Staff access token</label>
-          <input id="staff-token" type="password" autoComplete="current-password" value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-[#38A3A5]" required />
-          {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
-          <button type="submit" disabled={checking} className="mt-5 w-full rounded-xl bg-[#23676A] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{checking ? "Checking access…" : "Unlock staff dashboard"}</button>
-          <Link to="/" className="mt-4 block text-center text-sm font-medium text-[#23676A]">Return to Beimma shop</Link>
-        </form>
-      </main>
-    );
+  async function signOut() {
+    try { await api["staff-auth"].logout.$post(); } catch { /* Always clear the local session. */ }
+    clearStaffToken();
+    setToken("");
+    setStaff(null);
+    setPassword("");
+    setError("");
   }
 
-  return (
-    <>
-      <div className="flex justify-end border-b border-slate-200 bg-white px-4 py-2">
-        <button type="button" onClick={() => { clearStaffToken(); setToken(""); setDraft(""); }} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Lock staff dashboard</button>
-      </div>
-      <AdminDashboard key={token} />
-    </>
-  );
+  if (checking) return <main className="flex min-h-screen items-center justify-center bg-[#F7F8F4]"><div className="rounded-2xl border border-slate-200 bg-white px-7 py-6 text-center shadow-sm"><div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-[#23676A] border-t-transparent" /><p className="mt-3 text-sm text-slate-600">Checking staff session...</p></div></main>;
+
+  if (!token || !staff) {
+    return <main className="min-h-screen bg-[#F7F8F4] px-4 py-12">
+      <form onSubmit={signIn} className="mx-auto mt-12 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#E6F2EF] text-[#23676A]"><Leaf size={24} /></div>
+        <p className="text-xs font-bold uppercase tracking-widest text-[#38A3A5]">Beimma operations</p>
+        <h1 className="mt-2 text-2xl font-bold text-slate-900">Staff sign in</h1>
+        <p className="mt-2 text-sm text-slate-600">Use the work account created by your Beimma owner. Customer accounts cannot access the staff workspace.</p>
+        <label htmlFor="staff-email" className="mt-6 block text-sm font-semibold text-slate-700">Work email</label>
+        <input id="staff-email" type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-[#38A3A5]" required />
+        <label htmlFor="staff-password" className="mt-4 block text-sm font-semibold text-slate-700">Password</label>
+        <input id="staff-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-[#38A3A5]" required />
+        {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        <button type="submit" disabled={submitting} className="mt-5 w-full rounded-xl bg-[#23676A] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{submitting ? "Signing in..." : "Sign in to operations"}</button>
+        <Link to="/" className="mt-4 block text-center text-sm font-medium text-[#23676A]">Return to Beimma shop</Link>
+      </form>
+    </main>;
+  }
+
+  return <AdminDashboard staff={staff} onLogout={signOut} />;
 }
