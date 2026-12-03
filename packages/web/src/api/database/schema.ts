@@ -245,6 +245,7 @@ export const customerAccounts = sqliteTable("customer_accounts", {
   legalForm: text("legal_form"),
   beimmaBusinessId: text("beimma_business_id").unique(),
   approvalStatus: text("approval_status").notNull().default("not_required"), // not_required | pending_review | approved | rejected | suspended
+  wholesaleEnabled: integer("wholesale_enabled", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });

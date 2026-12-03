@@ -48,6 +48,44 @@ export const admin = new Hono()
     await db.update(schema.businessQuoteRequests).set({ status }).where(eq(schema.businessQuoteRequests.id, id));
     return c.json({ success: true }, 200);
   })
+  .get("/customer-accounts", async (c) => {
+    const accounts = await db.select().from(schema.customerAccounts)
+      .where(eq(schema.customerAccounts.accountType, "organisation"))
+      .orderBy(desc(schema.customerAccounts.createdAt));
+    const enriched = await Promise.all(accounts.map(async (account) => {
+      const identifiers = await db.select().from(schema.businessIdentifiers)
+        .where(eq(schema.businessIdentifiers.customerId, account.id));
+      const { passwordHash: _passwordHash, ...safeAccount } = account;
+      return { ...safeAccount, identifiers };
+    }));
+    return c.json({ accounts: enriched }, 200);
+  })
+  .patch("/customer-accounts/:id/approval", async (c) => {
+    const id = c.req.param("id");
+    const body = await c.req.json().catch(() => null);
+    const status = typeof body?.approvalStatus === "string" ? body.approvalStatus : undefined;
+    const allowedStatuses = ["pending_review", "approved", "rejected", "suspended"];
+    if (status !== undefined && !allowedStatuses.includes(status)) {
+      return c.json({ error: "Choose a valid organisation review status." }, 400);
+    }
+    if (body?.wholesaleEnabled !== undefined && typeof body.wholesaleEnabled !== "boolean") {
+      return c.json({ error: "Wholesale pricing entitlement must be true or false." }, 400);
+    }
+    const [account] = await db.select().from(schema.customerAccounts)
+      .where(eq(schema.customerAccounts.id, id)).limit(1);
+    if (!account || account.accountType !== "organisation") return c.json({ error: "Organisation account not found." }, 404);
+    const nextStatus = status || account.approvalStatus;
+    const nextWholesale = body?.wholesaleEnabled === undefined ? account.wholesaleEnabled : body.wholesaleEnabled;
+    if (nextWholesale && nextStatus !== "approved") {
+      return c.json({ error: "Approve the organisation before enabling trade pricing." }, 409);
+    }
+    await db.update(schema.customerAccounts).set({
+      ...(status !== undefined ? { approvalStatus: status } : {}),
+      wholesaleEnabled: nextStatus === "approved" ? nextWholesale : false,
+      updatedAt: new Date(),
+    }).where(eq(schema.customerAccounts.id, id));
+    return c.json({ success: true, approvalStatus: nextStatus, wholesaleEnabled: nextStatus === "approved" ? nextWholesale : false }, 200);
+  })
   .get("/products", async (c) => {
     const products = await db.select().from(schema.products);
     return c.json({ products }, 200);

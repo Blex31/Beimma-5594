@@ -179,7 +179,7 @@ const TABLE_STATEMENTS = [
     account_type TEXT NOT NULL DEFAULT 'individual',
     business_name TEXT, business_type TEXT, business_location TEXT,
     organisation_type TEXT, legal_form TEXT, beimma_business_id TEXT UNIQUE,
-    approval_status TEXT NOT NULL DEFAULT 'not_required', created_at INTEGER, updated_at INTEGER
+    approval_status TEXT NOT NULL DEFAULT 'not_required', wholesale_enabled INTEGER NOT NULL DEFAULT 0, created_at INTEGER, updated_at INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS customer_sessions (
     id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customer_accounts(id),
@@ -221,6 +221,13 @@ const TABLE_STATEMENTS = [
 export async function ensureTables() {
   for (const sql of TABLE_STATEMENTS) {
     await client.execute(sql);
+  }
+
+  // Upgrade organisation accounts with an explicit trade-pricing entitlement.
+  const accountInfo = await client.execute("PRAGMA table_info(customer_accounts)");
+  const accountColumns = new Set(accountInfo.rows.map((row) => String(row.name)));
+  if (!accountColumns.has("wholesale_enabled")) {
+    await client.execute("ALTER TABLE customer_accounts ADD COLUMN wholesale_enabled INTEGER NOT NULL DEFAULT 0");
   }
 
   // Add columns safely to databases created before the Beimma procurement model.
