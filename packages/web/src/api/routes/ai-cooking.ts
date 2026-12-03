@@ -27,8 +27,14 @@ const shoppingCategory = z.enum([
   "Fresh Vegetables", "Fruits", "Herbs", "Dairy & Eggs", "Pantry Staples",
   "Spices", "Proteins", "Grains & Pasta", "Other Cooking Essentials",
 ]);
+const shoppingItemSchema = z.object({
+  itemName: z.string().trim().min(1).max(100),
+  quantity: z.number().positive().max(1000),
+  unit: quantityUnit,
+  category: shoppingCategory,
+});
 const shoppingListSchema = z.object({
-  shoppingList: z.array(ingredientSchema.extend({ category: shoppingCategory })).min(1).max(100),
+  shoppingList: z.array(shoppingItemSchema).min(1).max(100),
   suggestedMeals: z.array(z.string().trim().min(2).max(120)).max(20),
   budgetNote: z.string().trim().max(300),
 });
@@ -266,7 +272,8 @@ export const aiCooking = new Hono()
       assertNoKnownAllergen(input.allergies, generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => item.itemName));
       const wholesaleEnabled = await customerPricing(auth.customer.id);
       const shoppingList = generated.shoppingList.map((item: z.infer<typeof shoppingListSchema>["shoppingList"][number]) => ({
-        ...item, ...getIngredientMatches(item, products, wholesaleEnabled),
+        ...item,
+        ...getIngredientMatches({ name: item.itemName, quantity: item.quantity, unit: item.unit }, products, wholesaleEnabled),
       }));
       return c.json({
         shoppingList, suggestedMeals: generated.suggestedMeals, budgetNote: generated.budgetNote,
