@@ -12,7 +12,8 @@ export interface CustomerProfile {
   organisationType?: string | null;
   legalForm?: string | null;
   beimmaBusinessId?: string | null;
-  approvalStatus: "not_required" | "pending_review" | "approved" | "rejected";
+  wholesaleEnabled?: boolean;
+  approvalStatus: "not_required" | "pending_review" | "approved" | "rejected" | "suspended";
 }
 
 const TOKEN_KEY = "beimma_customer_token";

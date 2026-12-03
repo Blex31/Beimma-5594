@@ -64,7 +64,7 @@ export default function ProfileScreen() {
     },
   });
 
-  const orders = (ordersData as any) ?? [];
+  const orders = (ordersData as any)?.orders ?? [];
   const promos = (promosData as any) ?? [];
   const delivered = orders.filter((o: any) => o.status === "delivered").length;
   const active = orders.filter((o: any) => !["delivered", "cancelled"].includes(o.status)).length;
@@ -81,9 +81,10 @@ export default function ProfileScreen() {
                   <Text style={{ fontSize: 24 }}>{customer.accountType === "mama_mboga" ? "🥬" : "🏡"}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontWeight: "bold", color: "#111827" }}>{customer.accountType === "mama_mboga" ? "Mama Mboga / Business" : "Retail customer"}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: "bold", color: "#111827" }}>{customer.accountType === "mama_mboga" ? "Business / Organisation" : "Individual / Household"}</Text>
                   <Text style={{ marginTop: 3, fontSize: 11, color: "#6b7280" }}>{customer.fullName} · {customer.email}</Text>
                   {customer.businessName ? <Text style={{ marginTop: 2, fontSize: 11, color: "#6b7280" }}>{customer.businessName} · {customer.businessLocation}</Text> : null}
+                  {customer.beimmaBusinessId ? <Text style={{ marginTop: 2, fontSize: 11, color: "#23676A", fontWeight: "700" }}>Beimma ID: {customer.beimmaBusinessId}</Text> : null}
                 </View>
               </View>
               {customer.accountType === "mama_mboga" && <View style={{ marginTop: 13, borderRadius: 11, backgroundColor: customer.approvalStatus === "approved" ? "#E6F2EF" : "#FFF7E6", padding: 12 }}>

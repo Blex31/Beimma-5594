@@ -10,6 +10,9 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
   confirmed:  { label: "Confirmed",  color: "#2563eb", bg: "#dbeafe" },
   picking:    { label: "Picking",    color: "#7c3aed", bg: "#ede9fe" },
   on_the_way: { label: "On the way", color: "#0891b2", bg: "#cffafe" },
+  out_for_delivery: { label: "Out for delivery", color: "#0891b2", bg: "#cffafe" },
+  preparing: { label: "Being prepared", color: "#7c3aed", bg: "#ede9fe" },
+  ready_for_pickup: { label: "Ready for collection", color: "#0f766e", bg: "#ccfbf1" },
   delivered:  { label: "Delivered",  color: "#38A3A5", bg: "#E6F2EF" },
   cancelled:  { label: "Cancelled",  color: "#dc2626", bg: "#fee2e2" },
 };
@@ -78,7 +81,7 @@ function OrderCard({ order }: { order: any }) {
       </View>
 
       {/* Address */}
-      {order.deliveryAddress && (
+      {order.fulfilmentType === "pickup" ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}><MapPin size={13} color="#9ca3af"/><Text style={{fontSize:12,color:"#6b7280",flex:1}}>{order.pickupDate} · {order.pickupSlot}</Text></View> : order.deliveryAddress && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
           <MapPin size={13} color="#9ca3af" />
           <Text style={{ fontSize: 12, color: "#6b7280", flex: 1 }} numberOfLines={1}>
@@ -142,7 +145,7 @@ export default function OrdersScreen() {
     refetchInterval: 15000, // Poll for status updates
   });
 
-  const orders = (data as any) ?? [];
+  const orders = (data as any)?.orders ?? [];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>

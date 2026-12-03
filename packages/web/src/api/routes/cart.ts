@@ -27,7 +27,10 @@ export const cart = new Hono()
       : [];
     const suggestions = allProducts
       .filter((product) => categoryIds.includes(product.categoryId || -1) && !cartProductIds.includes(product.id))
-      .slice(0, 4).map(customerProduct);
+      .slice(0, 4).map((product) => ({
+        ...customerProduct(product),
+        price: wholesaleEnabled && product.wholesalePrice !== null ? product.wholesalePrice : product.price,
+      }));
     const subtotal = enriched.reduce((sum, item) => sum + (item.product?.price || 0) * item.quantity, 0);
     return c.json({ items: enriched, suggestions, subtotal }, 200);
   })

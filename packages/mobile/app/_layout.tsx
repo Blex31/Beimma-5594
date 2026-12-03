@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, View } from "react-native";
 import { useEffect, useState } from "react";
 import { hydrateCustomerSession } from "../lib/customer-auth";
+import { hydrateApiSession } from "../lib/api";
 
 const queryClient = new QueryClient();
 
@@ -12,7 +13,7 @@ export default function RootLayout() {
   const [sessionReady, setSessionReady] = useState(false);
   useEffect(() => {
     let active = true;
-    hydrateCustomerSession().finally(() => { if (active) setSessionReady(true); });
+    Promise.all([hydrateCustomerSession(), hydrateApiSession()]).finally(() => { if (active) setSessionReady(true); });
     return () => { active = false; };
   }, []);
   if (!sessionReady) return <View style={{ flex: 1, backgroundColor: "#F7FAF8", alignItems: "center", justifyContent: "center" }}><ActivityIndicator color="#23676A" /></View>;
