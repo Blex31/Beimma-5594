@@ -298,3 +298,4 @@ export const orders = new Hono()
     });
     if (!transitioned) return c.json({ error: "The order status changed while this update was being saved. Refresh and try again." }, 409);
     return c.json({ success: true }, 200);
+  });
