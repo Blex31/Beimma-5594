@@ -3,6 +3,7 @@ import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq, desc, and, ne } from "drizzle-orm";
 import { maskKenyanPhone } from "../lib/mpesa";
+import { decryptIdentifier, maskIdentifierValue } from "../lib/data-protection";
 import { requireStaff, requireStaffRoles, getAuthenticatedStaff, recordStaffAudit } from "../staff-auth";
 
 const asText = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -58,10 +59,43 @@ export const admin = new Hono()
     const enriched = await Promise.all(accounts.map(async (account) => {
       const identifiers = await db.select().from(schema.businessIdentifiers)
         .where(eq(schema.businessIdentifiers.customerId, account.id));
+      const safeIdentifiers = identifiers.map((identifier) => {
+        let maskedIdentifier = "Encrypted value unavailable";
+        try {
+          maskedIdentifier = maskIdentifierValue(identifier.identifierValue);
+        } catch {
+          // Never send ciphertext or unmasked legacy values when the encryption key is unavailable.
+        }
+        return { ...identifier, identifierValue: maskedIdentifier, encryptedAtRest: identifier.identifierValue.startsWith("enc:v1:") };
+      });
       const { passwordHash: _passwordHash, ...safeAccount } = account;
-      return { ...safeAccount, identifiers };
+      return { ...safeAccount, identifiers: safeIdentifiers };
     }));
     return c.json({ accounts: enriched }, 200);
+  })
+  .get("/customer-identifiers/:id/reveal", requireStaffRoles("owner", "admin"), async (c) => {
+    const id = c.req.param("id") || "";
+    if (!id) return c.json({ error: "Business identifier not found." }, 404);
+    const [identifier] = await db.select().from(schema.businessIdentifiers)
+      .where(eq(schema.businessIdentifiers.id, id)).limit(1);
+    if (!identifier) return c.json({ error: "Business identifier not found." }, 404);
+    let value: string;
+    try {
+      value = decryptIdentifier(identifier.identifierValue);
+    } catch {
+      return c.json({ error: "The identifier encryption key is unavailable or the value could not be decrypted." }, 503);
+    }
+    const actor = await getAuthenticatedStaff(c.req.header("Authorization"));
+    await recordStaffAudit(actor, "business_identifier_viewed", "business_identifier", id, { customerId: identifier.customerId });
+    return c.json({
+      identifier: {
+        id: identifier.id,
+        identifierType: identifier.identifierType,
+        issuer: identifier.issuer,
+        identifierValue: value,
+        verificationStatus: identifier.verificationStatus,
+      },
+    }, 200);
   })
   .patch("/customer-identifiers/:id/verification", requireStaffRoles("owner", "admin"), async (c) => {
     const id = c.req.param("id") || "";
