@@ -73,10 +73,18 @@ const TABLE_STATEMENTS = [
     total_deliveries INTEGER DEFAULT 0,
     created_at INTEGER
   )`,
+  `CREATE TABLE IF NOT EXISTS pickup_points (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, county TEXT NOT NULL, town TEXT NOT NULL,
+    area TEXT, address TEXT NOT NULL, phone TEXT, instructions TEXT,
+    capacity_per_slot INTEGER NOT NULL DEFAULT 20, is_active INTEGER NOT NULL DEFAULT 1, created_at INTEGER
+  )`,
   `CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL DEFAULT 'guest',
     status TEXT NOT NULL DEFAULT 'pending',
+    fulfilment_type TEXT NOT NULL DEFAULT 'delivery', pickup_point_id INTEGER REFERENCES pickup_points(id),
+    pickup_date TEXT, pickup_slot TEXT, collection_code TEXT,
+    payment_method TEXT NOT NULL DEFAULT 'cash_on_delivery', payment_status TEXT NOT NULL DEFAULT 'pending',
     total REAL NOT NULL,
     subtotal REAL NOT NULL,
     delivery_fee REAL NOT NULL DEFAULT 50,
@@ -168,13 +176,29 @@ const TABLE_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS customer_accounts (
     id TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
     phone TEXT NOT NULL, password_hash TEXT NOT NULL,
-    account_type TEXT NOT NULL DEFAULT 'retail',
+    account_type TEXT NOT NULL DEFAULT 'individual',
     business_name TEXT, business_type TEXT, business_location TEXT,
+    organisation_type TEXT, legal_form TEXT, beimma_business_id TEXT UNIQUE,
     approval_status TEXT NOT NULL DEFAULT 'not_required', created_at INTEGER, updated_at INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS customer_sessions (
     id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customer_accounts(id),
     token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS business_identifiers (
+    id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customer_accounts(id),
+    identifier_type TEXT NOT NULL, issuer TEXT, identifier_value TEXT NOT NULL,
+    expires_at INTEGER, verification_status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS organisation_members (
+    id TEXT PRIMARY KEY, organisation_id TEXT NOT NULL REFERENCES customer_accounts(id),
+    customer_id TEXT NOT NULL REFERENCES customer_accounts(id), member_role TEXT NOT NULL DEFAULT 'owner',
+    member_status TEXT NOT NULL DEFAULT 'active', created_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS meal_plans (
+    id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customer_accounts(id),
+    week_start TEXT NOT NULL, servings INTEGER NOT NULL DEFAULT 1, plan_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER, updated_at INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS business_quote_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT, reference TEXT NOT NULL UNIQUE,
@@ -210,6 +234,37 @@ export async function ensureTables() {
   for (const [name, definition] of additions) {
     if (!existing.has(name)) await client.execute("ALTER TABLE products ADD COLUMN " + name + " " + definition);
   }
+
+  // Add local fulfilment and payment metadata without disturbing existing orders.
+  const orderInfo = await client.execute("PRAGMA table_info(orders)");
+  const orderColumns = new Set(orderInfo.rows.map((row) => String(row.name)));
+  const orderAdditions: Array<[string, string]> = [
+    ["fulfilment_type", "TEXT NOT NULL DEFAULT 'delivery'"],
+    ["pickup_point_id", "INTEGER REFERENCES pickup_points(id)"],
+    ["pickup_date", "TEXT"],
+    ["pickup_slot", "TEXT"],
+    ["collection_code", "TEXT"],
+    ["payment_method", "TEXT NOT NULL DEFAULT 'cash_on_delivery'"],
+    ["payment_status", "TEXT NOT NULL DEFAULT 'pending'"],
+  ];
+  for (const [name, definition] of orderAdditions) {
+    if (!orderColumns.has(name)) await client.execute("ALTER TABLE orders ADD COLUMN " + name + " " + definition);
+  }
+
+  // Extend legacy account records safely; existing Mama Mboga accounts become market-trader organisations.
+  const accountInfo = await client.execute("PRAGMA table_info(customer_accounts)");
+  const accountColumns = new Set(accountInfo.rows.map((row) => String(row.name)));
+  const accountAdditions: Array<[string, string]> = [
+    ["organisation_type", "TEXT"],
+    ["legal_form", "TEXT"],
+    ["beimma_business_id", "TEXT"],
+  ];
+  for (const [name, definition] of accountAdditions) {
+    if (!accountColumns.has(name)) await client.execute("ALTER TABLE customer_accounts ADD COLUMN " + name + " " + definition);
+  }
+  await client.execute("UPDATE customer_accounts SET account_type = 'individual' WHERE account_type = 'retail'");
+  await client.execute("UPDATE customer_accounts SET account_type = 'organisation', organisation_type = COALESCE(organisation_type, 'market_trader'), legal_form = COALESCE(legal_form, 'informal'), beimma_business_id = COALESCE(beimma_business_id, 'BM-BIZ-' || upper(substr(replace(id, '-', ''), 1, 8))) WHERE account_type = 'mama_mboga'");
+  await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS customer_accounts_beimma_business_id_idx ON customer_accounts(beimma_business_id)");
 
   // Attach new business enquiries to an authenticated customer where available.
   const quoteInfo = await client.execute("PRAGMA table_info(business_quote_requests)");
