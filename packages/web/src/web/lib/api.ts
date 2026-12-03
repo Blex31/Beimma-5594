@@ -7,7 +7,7 @@ const client = hc<AppType>("/", {
   fetch: (input, init) => {
     const requestUrl = input instanceof Request ? input.url : String(input);
     const staffRequest =
-      /\/api\/(admin|procurement|riders|seed)(?:\/|$)/.test(requestUrl) ||
+      /\/api\/(admin|procurement|riders|seed|pickup-points)(?:\/|$)/.test(requestUrl) ||
       /\/api\/orders\/[^/]+\/status(?:\?|$)/.test(requestUrl);
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
