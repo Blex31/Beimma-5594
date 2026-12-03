@@ -153,16 +153,16 @@ function ProductCard({ product }: { product: any }) {
             paddingVertical: 5,
             borderRadius: 8,
             borderWidth: 1,
-            borderColor: compared ? "#86efac" : "#e5e7eb",
-            backgroundColor: compared ? "#f0fdf4" : "#f9fafb",
+            borderColor: compared ? "#B5DDDA" : "#e5e7eb",
+            backgroundColor: compared ? "#E6F2EF" : "#f9fafb",
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
             gap: 4,
           }}
         >
-          {compared ? <Check size={11} color="#15803d" /> : <Scale size={11} color="#4b5563" />}
-          <Text style={{ fontSize: 11, fontWeight: "600", color: compared ? "#15803d" : "#4b5563" }}>
+          {compared ? <Check size={11} color="#23676A" /> : <Scale size={11} color="#4b5563" />}
+          <Text style={{ fontSize: 11, fontWeight: "600", color: compared ? "#23676A" : "#4b5563" }}>
             {compared ? "Comparing" : "Compare"}
           </Text>
         </TouchableOpacity>
@@ -340,9 +340,9 @@ export default function CategoriesScreen() {
               paddingHorizontal: 12,
               paddingVertical: 10,
               borderRadius: 12,
-              backgroundColor: showBudgetFilter || hasBudgetFilter ? "#16a34a" : "white",
+              backgroundColor: showBudgetFilter || hasBudgetFilter ? "#38A3A5" : "white",
               borderWidth: 1,
-              borderColor: showBudgetFilter || hasBudgetFilter ? "#16a34a" : "#e5e7eb",
+              borderColor: showBudgetFilter || hasBudgetFilter ? "#38A3A5" : "#e5e7eb",
               shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 3, elevation: 2,
             }}
           >
@@ -375,7 +375,7 @@ export default function CategoriesScreen() {
             </Text>
             {hasBudgetFilter && (
               <TouchableOpacity onPress={resetPriceFilter}>
-                <Text style={{ fontSize: 12, fontWeight: "600", color: "#16a34a" }}>Reset</Text>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: "#38A3A5" }}>Reset</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -397,9 +397,9 @@ export default function CategoriesScreen() {
                     paddingHorizontal: 10,
                     paddingVertical: 6,
                     borderRadius: 16,
-                    backgroundColor: active ? "#16a34a" : "#f9fafb",
+                    backgroundColor: active ? "#38A3A5" : "#f9fafb",
                     borderWidth: 1,
-                    borderColor: active ? "#16a34a" : "#e5e7eb",
+                    borderColor: active ? "#38A3A5" : "#e5e7eb",
                   }}
                 >
                   {active && <Check size={11} color="white" />}
@@ -413,7 +413,7 @@ export default function CategoriesScreen() {
 
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 2 }}>
             <Text style={{ fontSize: 11, fontWeight: "600", color: "#6b7280" }}>Custom Range</Text>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: "#16a34a" }}>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#38A3A5" }}>
               KES {minPrice} – KES {maxPrice}
             </Text>
           </View>
@@ -467,7 +467,7 @@ export default function CategoriesScreen() {
           </Text>
           {activeDeal ? (
             <TouchableOpacity onPress={() => setActiveDeal("")}>
-              <Text style={{ fontSize: 12, fontWeight: "600", color: "#16a34a" }}>Clear deal</Text>
+              <Text style={{ fontSize: 12, fontWeight: "600", color: "#38A3A5" }}>Clear deal</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -500,7 +500,7 @@ export default function CategoriesScreen() {
                   onPress={resetPriceFilter}
                   style={{
                     marginTop: 14,
-                    backgroundColor: "#16a34a",
+                    backgroundColor: "#38A3A5",
                     borderRadius: 10,
                     paddingHorizontal: 16,
                     paddingVertical: 9,
