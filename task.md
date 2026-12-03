@@ -99,12 +99,23 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Promo-code use limits are claimed atomically with the order transaction to prevent concurrent checkouts exceeding the limit.
 - [x] Delivery vs pickup fulfilment persisted on the order.
 - [x] Pickup orders do not incur the delivery fee or rider assignment.
-- [x] Checkout only advertises cash on delivery while it is the only enabled method.
-- [x] M-Pesa is no longer shown as available before integration exists.
-- [ ] Implement M-Pesa/Daraja STK Push, callback signature/validation and idempotent payment status updates.
+- [x] Cash on delivery remains available as a fallback on web and mobile.
+- [x] Add an environment-gated M-Pesa/Daraja STK Push API and checkout option for web and Expo.
+- [x] Create payment transaction records before requesting an STK prompt; request acceptance alone does not mark an order paid.
+- [x] Add a customer-initiated STK Query endpoint with throttling and matching stored checkout/merchant request IDs.
+- [x] Corroborate callback results through authenticated STK Query before applying them; verify amount, phone number and receipt metadata.
+- [x] Secure the callback endpoint with a high-entropy secret path segment and do not store raw callback payloads.
+- [x] Mask M-Pesa phone numbers in customer-facing payment status responses.
+- [x] Add payment status/receipt display and a check-status action to web and mobile order tracking.
+- [x] Allow customers to retry failed STK prompts while preventing concurrent active requests for the same order.
+- [x] Add owner/admin payment review queue; manual resolution requires a verified receipt for paid decisions and a reconciliation note.
+- [x] Audit manual payment reconciliation actions.
+- [ ] Configure real Daraja sandbox credentials, shortcode, passkey and a public HTTPS callback URL.
+- [ ] Run end-to-end sandbox tests for successful payment, cancellation, timeout, duplicate callbacks, STK Query, mismatched amount/phone and manual review.
+- [ ] Configure production Daraja credentials and perform production readiness review.
 - [ ] Implement COD handover/collection payment marking and reconciliation.
-- [ ] Implement failed-payment, refund and dispute workflows.
-- [ ] Implement payment receipts and customer confirmation messages.
+- [ ] Implement refunds, reversals and dispute workflows.
+- [ ] Implement settlement reports and formal downloadable payment receipts.
 
 ### Environment and release safety
 - [x] Remove the hard-coded mobile preview API URL; use EXPO_PUBLIC_API_URL.
@@ -116,7 +127,8 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [ ] Add staff MFA, password reset and email invitation flow; staff users are currently created by an owner using a temporary password.
 - [ ] Add email/phone verification, password reset and abuse-resistant durable rate limiting.
 - [ ] Add staff member invites and business organisation multi-user management.
-- [ ] Extend tests to customer/staff auth, role enforcement, ownership, pricing, inventory, purchase-receipt concurrency and pickup capacity.
+- [x] Add Bun regression tests for M-Pesa phone normalization, Nairobi timestamp formatting, amount validation, environment selection, masked phones and STK Query identity/result matching.
+- [ ] Extend tests to customer/staff auth, role enforcement, ownership, pricing, inventory, purchase-receipt concurrency, pickup capacity and payment reconciliation.
 - [ ] Build Android and iOS previews and test on physical devices.
 - [ ] Configure production domain, monitoring, backups and production deployment.
 

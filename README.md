@@ -55,7 +55,15 @@ The current collection slots are 09:00–11:00, 11:00–13:00, 13:00–15:00 and
 
 ## Payments and notifications
 
-Cash on delivery is the only checkout payment method currently enabled. M-Pesa/Daraja is not integrated. Payment status is recorded as pending; a complete collection/reconciliation workflow, callback verification, refunds and settlement reporting remain release work.
+Cash on delivery is always available. An environment-gated M-Pesa/Daraja STK Push flow is implemented on web and mobile, including STK Query status checks and customer-visible receipt/status screens. M-Pesa is advertised only when the server has a complete Daraja configuration; it remains unavailable in this repository environment because real credentials and a public callback URL have not been supplied.
+
+The payment flow creates a transaction record before sending the STK prompt. A request acceptance does not mean the order is paid. A successful result must be corroborated by an authenticated server-to-server STK Query response matching the stored checkout and merchant request IDs. Callback metadata is additionally checked against the stored amount, phone number and receipt number before the order is marked paid. The callback endpoint uses a high-entropy secret path and is independently queried with Daraja; the callback itself is not treated as cryptographically signed.
+
+If the provider result cannot be reconciled automatically, the payment enters a manual-review queue for owner/admin staff. Manual confirmation requires a receipt number and a reconciliation note and is recorded in the staff audit log. Customers can check a pending payment with STK Query and retry a failed prompt. Phone numbers are masked in customer status responses and raw callback payloads are not stored.
+
+To configure Daraja, set MPESA_ENVIRONMENT to sandbox or production and provide MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, MPESA_PASSKEY, MPESA_TRANSACTION_TYPE, MPESA_CALLBACK_URL and a random MPESA_CALLBACK_SECRET of at least 32 characters. MPESA_CALLBACK_URL must be a public HTTPS API callback base ending in /api/payments/callback; the server appends the secret path segment. Keep credentials server-side only. Start with Safaricom sandbox credentials and a reachable HTTPS callback endpoint before considering production credentials.
+
+No Daraja credentials are included in the repository and no live STK Push, STK Query or callback has been tested against Safaricom yet. Refunds, reversals, COD handover reconciliation, settlement reports and formal customer payment receipts remain release work.
 
 Email/phone verification, password reset, OTPs and customer notifications (including pickup-ready SMS/push) require configured delivery providers and are not implemented yet.
 
@@ -118,7 +126,7 @@ A passing CI run is not the same as a production release. Before launch:
 1. Set up an isolated staging database and run the additive schema initialisation/migration checks against a backup or disposable copy.
 2. Provision the initial owner through one-time bootstrap variables, remove those variables after first sign-in, and test the named staff roles and audit trail.
 3. Add real Kenyan pickup locations, contact numbers, opening days and slot capacities.
-4. Implement and test M-Pesa/Daraja, callback validation, payment reconciliation and refunds.
+4. Configure Daraja sandbox credentials and a public HTTPS callback, complete end-to-end STK Push/STK Query/callback tests, then separately obtain production credentials. Implement refunds, reversals and settlement reconciliation.
 5. Configure SMS/email/push providers for verification, password reset and order notifications.
 6. Verify catalogue items, prices, units, supplier availability and stock counts with Beimma's real operations data.
 7. Build Android/iOS preview applications and test registration, shopping, checkout, collection and order tracking on real devices.
