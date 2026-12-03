@@ -25,9 +25,9 @@ async function initializeDatabase() {
   await ensureTables();
   const cats = await db.select().from(schema.categories).limit(1);
   if (cats.length === 0) {
-    console.log("[Auto-Seed] No categories found. Seeding database...");
-    await runSeed();
-    console.log("[Auto-Seed] Seeding completed successfully.");
+    // Create category scaffolding only. Never populate a real deployment with sample
+    // product prices, stock, fake riders or placeholder customer addresses.
+    await ensureDefaultCategories();
   }
 }
 

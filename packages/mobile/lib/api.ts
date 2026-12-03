@@ -5,7 +5,7 @@ import type { AppType } from "@template/web";
 import { getCustomerToken } from "./customer-auth";
 
 export const API_BASE_URL =
-  Constants.expoConfig?.extra?.apiUrl ??
+  Constants.expoConfig?.extra?.apiUrl ||
   process.env.EXPO_PUBLIC_API_URL;
 
 const SESSION_KEY = "beimma_mobile_cart_session";

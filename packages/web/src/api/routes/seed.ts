@@ -3,20 +3,43 @@ import { db } from "../database";
 import * as schema from "../database/schema";
 import { requireStaff } from "../staff-auth";
 
+const DEFAULT_CATEGORIES = [
+  { name: "Fruits", icon: "🍎", color: "#16a34a" },
+  { name: "Vegetables", icon: "🥦", color: "#15803d" },
+  { name: "Dairy", icon: "🥛", color: "#0284c7" },
+  { name: "Bakery", icon: "🍞", color: "#d97706" },
+  { name: "Meat", icon: "🥩", color: "#dc2626" },
+  { name: "Beverages", icon: "🧃", color: "#7c3aed" },
+  { name: "Snacks", icon: "🍿", color: "#f97316" },
+  { name: "Frozen", icon: "🧊", color: "#0891b2" },
+  { name: "Pantry", icon: "🫙", color: "#92400e" },
+  { name: "Personal Care", icon: "🧴", color: "#ec4899" },
+];
+
+export async function ensureDefaultCategories() {
+  const existing = await db.select().from(schema.categories);
+  const byName = new Map(existing.map((category) => [category.name.toLowerCase(), category]));
+  const categories = [];
+  for (const category of DEFAULT_CATEGORIES) {
+    const found = byName.get(category.name.toLowerCase());
+    if (found) {
+      categories.push(found);
+    } else {
+      const [created] = await db.insert(schema.categories).values(category).returning();
+      categories.push(created);
+      byName.set(category.name.toLowerCase(), created);
+    }
+  }
+  return categories;
+}
+
 export async function runSeed() {
-  // Categories
-  const cats = await db.insert(schema.categories).values([
-    { name: "Fruits", icon: "🍎", color: "#16a34a" },
-    { name: "Vegetables", icon: "🥦", color: "#15803d" },
-    { name: "Dairy", icon: "🥛", color: "#0284c7" },
-    { name: "Bakery", icon: "🍞", color: "#d97706" },
-    { name: "Meat", icon: "🥩", color: "#dc2626" },
-    { name: "Beverages", icon: "🧃", color: "#7c3aed" },
-    { name: "Snacks", icon: "🍿", color: "#f97316" },
-    { name: "Frozen", icon: "🧊", color: "#0891b2" },
-    { name: "Pantry", icon: "🫙", color: "#92400e" },
-    { name: "Personal Care", icon: "🧴", color: "#ec4899" },
-  ]).returning();
+  // This is a deliberate demo-data operation, not production catalogue setup.
+  const cats = await ensureDefaultCategories();
+  const existingProducts = await db.select({ id: schema.products.id }).from(schema.products).limit(1);
+  if (existingProducts.length) {
+    throw new Error("Demo seed stopped because the database already contains products.");
+  }
 
   // Products
   const productData = [
@@ -86,6 +109,13 @@ export async function runSeed() {
 export const seed = new Hono()
   .use("*", requireStaff)
   .post("/", async (c) => {
-    await runSeed();
-    return c.json({ message: "Seeded successfully" }, 200);
+    if (process.env.BEIMMA_ALLOW_DEMO_SEED !== "true") {
+      return c.json({ error: "Demo seeding is disabled. Set BEIMMA_ALLOW_DEMO_SEED=true only in a disposable development database." }, 403);
+    }
+    try {
+      await runSeed();
+      return c.json({ message: "Demo catalogue seeded successfully." }, 200);
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : "Demo seeding failed." }, 409);
+    }
   });
