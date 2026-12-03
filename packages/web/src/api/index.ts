@@ -13,6 +13,8 @@ import { wishlist } from './routes/wishlist';
 import { reviews } from './routes/reviews';
 import { business } from './routes/business';
 import { auth } from './auth';
+import { mealPlanner } from './routes/meal-planner';
+import { pickupPoints } from './routes/pickup-points';
 import { seed, runSeed } from './routes/seed';
 import { db, ensureTables } from './database';
 import * as schema from './database/schema';
@@ -58,6 +60,8 @@ const app = new Hono()
   .route('/reviews', reviews)
   .route('/business', business)
   .route('/auth', auth)
+  .route('/meal-planner', mealPlanner)
+  .route('/pickup-points', pickupPoints)
   .route('/seed', seed);
 
 export type AppType = typeof app;
