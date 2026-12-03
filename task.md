@@ -20,6 +20,9 @@ Beimma is a Kenya-focused grocery procurement, wholesale, distribution and house
 - [x] Server-generated Beimma Business ID.
 - [x] Existing Mama Mboga records migrate to market-trader organisations.
 - [x] External business identifiers stored separately from Beimma's ID.
+- [x] Encrypt submitted external identifiers at rest with AES-256-GCM; refuse plaintext storage when the encryption key is not configured.
+- [x] Re-encrypt legacy plaintext business identifiers during startup when the deployment encryption key is available.
+- [x] Mask identifiers by default in staff account lists; owner/admin reveal is explicit and audited.
 - [x] Organisation owner membership record created.
 - [x] Staff can mark submitted BRS/KRA/TRA/institutional identifiers verified or rejected.
 - [x] Organisations with submitted identifiers cannot be approved until each submitted identifier is verified.
