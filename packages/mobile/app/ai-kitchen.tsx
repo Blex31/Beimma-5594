@@ -38,6 +38,7 @@ export default function AiKitchenScreen() {
   const [servings, setServings] = useState("4");
   const [budget, setBudget] = useState("");
   const [selectedProducts, setSelectedProducts] = useState<Record<string, number>>({});
+  const [selectedRecipeProducts, setSelectedRecipeProducts] = useState<Record<string, number>>({});
   const [suggestedPlan, setSuggestedPlan] = useState<Record<string, { lunch: string | null; dinner: string | null }> | null>(null);
   const [weekNotes, setWeekNotes] = useState("");
   const [editing, setEditing] = useState<{ day: string; slot: "lunch" | "dinner" } | null>(null);
@@ -58,7 +59,7 @@ export default function AiKitchenScreen() {
 
   const recipesMutation = useMutation({
     mutationFn: async () => {
-      const response = await api["ai-cooking"]["recipes-for-cart"].$post({ json: { cartItems } });
+      const response = await api["ai-cooking"]["recipes-for-cart"].$post({ json: { cartItems, dietaryRestrictions: dietary || undefined, allergies: allergies || undefined } });
       const result = await response.json() as any;
       if (!response.ok) throw new Error(result.error || "Could not suggest recipes.");
       return result;
@@ -198,21 +199,34 @@ export default function AiKitchenScreen() {
           {recipesMutation.isPending ? <ActivityIndicator color="white"/> : <Text style={{ color: "white", fontWeight: "bold" }}>✨ Suggest recipes from basket</Text>}
         </TouchableOpacity>
         {(recipesMutation.data?.recipes || []).map((recipe: any, recipeIndex: number) => {
-          const extras = recipe.ingredients.filter((ingredient: any) => ingredient.source !== "in_basket");
-          const addOns = extras.flatMap((ingredient: any) => (ingredient.products || []).filter((product: any) => product.canFulfil).slice(0,1).map((product: any) => ({ productId: product.productId, quantity: product.orderQuantity })));
+          const addOns = recipe.ingredients.flatMap((ingredient: any, ingredientIndex: number) => {
+            if (ingredient.source === "in_basket") return [];
+            const chosenId = selectedRecipeProducts[recipeIndex + ":" + ingredientIndex];
+            const selected = (ingredient.products || []).find((product: any) => product.productId === chosenId && product.canFulfil);
+            return selected ? [{ productId: selected.productId, quantity: selected.orderQuantity }] : [];
+          });
           return <View key={recipe.name + recipeIndex} style={{ marginTop: 15, borderTopWidth: 1, borderTopColor: "#edf1ef", paddingTop: 13 }}>
             <Text style={{ color: "#111827", fontSize: 16, fontWeight: "bold" }}>{recipe.name}</Text>
             <Text style={{ marginTop: 4, color: "#64748b", fontSize: 12, lineHeight: 18 }}>{recipe.summary}</Text>
-            <Text style={{ marginTop: 5, color: "#64748b", fontSize: 10 }}><Clock size={11}/> {recipe.prepMinutes} min · {recipe.difficulty}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 5 }}><Clock size={11} color="#64748b"/><Text style={{ color: "#64748b", fontSize: 10 }}>{recipe.prepMinutes} min · {recipe.difficulty}</Text></View>
             <Text style={{ marginTop: 10, color: "#23676A", fontSize: 12, fontWeight: "bold" }}>Ingredients</Text>
-            {recipe.ingredients.map((ingredient: any, index: number) => <View key={index} style={{ paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: "#f1f5f3" }}>
+            {recipe.ingredients.map((ingredient: any, index: number) => <View key={index} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: "#f1f5f3" }}>
               <Text style={{ color: "#1f2937", fontSize: 11 }}>{ingredient.name} · {ingredient.quantity} {ingredient.unit}</Text>
               <Text style={{ marginTop: 2, fontSize: 10, color: ingredient.source === "in_basket" ? "#047857" : "#a16207" }}>{ingredient.source === "in_basket" ? "Already in basket" : "Additional · " + String(ingredient.availability).replaceAll("_"," ")}</Text>
+              {ingredient.source !== "in_basket" && (ingredient.products || []).map((product: any) => {
+                const key = recipeIndex + ":" + index;
+                const active = selectedRecipeProducts[key] === product.productId;
+                return <TouchableOpacity key={product.productId} disabled={!product.canFulfil} onPress={() => setSelectedRecipeProducts((old) => ({ ...old, [key]: product.productId }))} style={{ marginTop: 6, padding: 8, borderRadius: 9, borderWidth: 1, borderColor: active ? "#23676A" : "#dbe3e7", backgroundColor: active ? "#E6F2EF" : "white", opacity: product.canFulfil ? 1 : 0.4 }}>
+                  <Text style={{ color: "#1f2937", fontSize: 10, fontWeight: "600" }}>{active ? "✓ " : ""}{product.name} · {product.orderQuantity} {product.unit}</Text>
+                  <Text style={{ marginTop: 2, color: "#64748b", fontSize: 9 }}>KES {product.price} · {product.stock} in stock{product.canFulfil ? "" : " · insufficient stock"}</Text>
+                </TouchableOpacity>;
+              })}
+              {ingredient.source !== "in_basket" && !(ingredient.products || []).length && <Text style={{ marginTop: 4, color: "#a16207", fontSize: 10 }}>No supported catalogue match. Not added to cart.</Text>}
             </View>)}
             <Text style={{ marginTop: 9, color: "#23676A", fontSize: 12, fontWeight: "bold" }}>Method</Text>
             {recipe.instructions.map((step: string, index: number) => <Text key={index} style={{ marginTop: 4, color: "#475569", fontSize: 11, lineHeight: 17 }}>{index + 1}. {step}</Text>)}
-            <TouchableOpacity disabled={!addOns.length} onPress={async () => {try {const count = await addItems(addOns);setNotice(count + " available additional item(s) added to your cart.");}catch(error){setNotice((error as Error).message);}}} style={{ marginTop: 12, padding: 11, backgroundColor: "#FFDA63", borderRadius: 10, alignItems: "center", opacity: addOns.length ? 1 : 0.45 }}>
-              <Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 11 }}>Add available extras to basket</Text>
+            <TouchableOpacity disabled={!addOns.length} onPress={async () => {try {const count = await addItems(addOns);setNotice(count + " selected product choice(s) added to your cart.");}catch(error){setNotice((error as Error).message);}}} style={{ marginTop: 12, padding: 11, backgroundColor: "#FFDA63", borderRadius: 10, alignItems: "center", opacity: addOns.length ? 1 : 0.45 }}>
+              <Text style={{ color: "#23676A", fontWeight: "bold", fontSize: 11 }}>Add selected extras</Text>
             </TouchableOpacity>
           </View>;
         })}
