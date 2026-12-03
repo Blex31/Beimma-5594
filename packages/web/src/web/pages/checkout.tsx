@@ -5,6 +5,11 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { MapPin, Tag, Clock, Plus, CheckCircle, X, Store, CalendarDays, Truck } from "lucide-react";
 
+function nairobiDate(daysFromToday = 0) {
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date()).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + daysFromToday)).toISOString().slice(0, 10);
+}
+
 export default function CheckoutPage() {
   const sessionId = getSessionId();
   const queryClient = useQueryClient();
@@ -16,7 +21,7 @@ export default function CheckoutPage() {
   const [selectedAddress, setSelectedAddress] = useState<number | null>(null);
   const [fulfilmentType, setFulfilmentType] = useState<"delivery" | "pickup">("delivery");
   const [selectedPickupPoint, setSelectedPickupPoint] = useState<number | null>(null);
-  const [pickupDate, setPickupDate] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); });
+  const [pickupDate, setPickupDate] = useState(() => nairobiDate(1));
   const [pickupSlot, setPickupSlot] = useState("");
   const [scheduled, setScheduled] = useState(false);
   const [scheduledTime, setScheduledTime] = useState("");
@@ -134,7 +139,7 @@ export default function CheckoutPage() {
                 </select>
               </label>
               <label className="text-xs font-semibold text-slate-600">Collection date
-                <input type="date" min={new Date(Date.now()+86400000).toISOString().slice(0,10)} value={pickupDate} onChange={event=>{setPickupDate(event.target.value);setPickupSlot("");}} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm"/>
+                <input type="date" min={nairobiDate(1)} value={pickupDate} onChange={event=>{setPickupDate(event.target.value);setPickupSlot("");}} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm"/>
               </label>
               {selectedPickupPoint && <div className="sm:col-span-2">
                 <p className="mb-2 text-xs font-semibold text-slate-600"><CalendarDays className="mr-1 inline" size={14}/>Available collection times</p>
