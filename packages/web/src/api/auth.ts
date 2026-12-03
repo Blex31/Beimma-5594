@@ -17,6 +17,41 @@ export function toPublicCustomer(account: CustomerAccount) {
 
 const clean = (value: unknown, max = 160) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function loginRateKey(email: string, ip: string) {
+  return [`email:${email}`, `ip:${ip}`];
+}
+
+function loginRetryAfter(email: string, ip: string): number {
+  const now = Date.now();
+  let retry = 0;
+  for (const key of loginRateKey(email, ip)) {
+    const bucket = loginAttempts.get(key);
+    if (!bucket) continue;
+    if (bucket.resetAt <= now) {
+      loginAttempts.delete(key);
+      continue;
+    }
+    const limit = key.startsWith("email:") ? 5 : 25;
+    if (bucket.count >= limit) retry = Math.max(retry, Math.ceil((bucket.resetAt - now) / 1000));
+  }
+  return retry;
+}
+
+function recordLoginFailure(email: string, ip: string) {
+  const now = Date.now();
+  for (const key of loginRateKey(email, ip)) {
+    const bucket = loginAttempts.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      loginAttempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+    } else {
+      bucket.count += 1;
+    }
+  }
+}
+
 
 function hashPassword(password: string) {
   const salt = randomBytes(16);
@@ -91,7 +126,7 @@ export const auth = new Hono()
     const identifierIssuer = clean(body.identifierIssuer, 100);
 
     if (fullName.length < 2) return c.json({ error: "Enter your full name." }, 400);
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return c.json({ error: "Enter a valid email address." }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: "Enter a valid email address." }, 400);
     if (digits.length < 9 || digits.length > 15) return c.json({ error: "Enter a valid phone number." }, 400);
     if (password.length < 8 || password.length > 128) return c.json({ error: "Your password must be at least 8 characters." }, 400);
     if (!accountType) return c.json({ error: "Choose an individual or organisation account." }, 400);
@@ -153,12 +188,20 @@ export const auth = new Hono()
     const email = clean(body?.email, 160).toLowerCase();
     const password = typeof body?.password === "string" ? body.password : "";
     if (!email || !password) return c.json({ error: "Enter your email and password." }, 400);
+    const ip = c.req.header("cf-connecting-ip") || c.req.header("x-real-ip") || "unknown";
+    const retryAfter = loginRetryAfter(email, ip);
+    if (retryAfter > 0) {
+      c.header("Retry-After", String(retryAfter));
+      return c.json({ error: "Too many sign-in attempts. Try again after the cooldown." }, 429);
+    }
 
     const [customer] = await db.select().from(schema.customerAccounts)
       .where(eq(schema.customerAccounts.email, email)).limit(1);
     if (!customer || !verifyPassword(password, customer.passwordHash)) {
+      recordLoginFailure(email, ip);
       return c.json({ error: "Email or password is incorrect." }, 401);
     }
+    for (const key of loginRateKey(email, ip)) loginAttempts.delete(key);
 
     const token = await issueSession(customer.id);
     return c.json({ token, user: toPublicCustomer(customer) }, 200);
