@@ -13,7 +13,12 @@ import { wishlist } from './routes/wishlist';
 import { reviews } from './routes/reviews';
 import { business } from './routes/business';
 import { auth } from './auth';
-import { seed, runSeed } from './routes/seed';
+import { staffAuth, ensureInitialStaffAccount } from './staff-auth';
+import { mealPlanner } from './routes/meal-planner';
+import { aiCooking } from './routes/ai-cooking';
+import { pickupPoints } from './routes/pickup-points';
+import { payments } from './routes/payments';
+import { seed, ensureDefaultCategories } from './routes/seed';
 import { db, ensureTables } from './database';
 import * as schema from './database/schema';
 
@@ -21,11 +26,12 @@ let initPromise: Promise<void> | null = null;
 
 async function initializeDatabase() {
   await ensureTables();
+  await ensureInitialStaffAccount();
   const cats = await db.select().from(schema.categories).limit(1);
   if (cats.length === 0) {
-    console.log("[Auto-Seed] No categories found. Seeding database...");
-    await runSeed();
-    console.log("[Auto-Seed] Seeding completed successfully.");
+    // Create category scaffolding only. Never populate a real deployment with sample
+    // product prices, stock, fake riders or placeholder customer addresses.
+    await ensureDefaultCategories();
   }
 }
 
@@ -58,6 +64,11 @@ const app = new Hono()
   .route('/reviews', reviews)
   .route('/business', business)
   .route('/auth', auth)
+  .route('/staff-auth', staffAuth)
+  .route('/meal-planner', mealPlanner)
+  .route('/ai-cooking', aiCooking)
+  .route('/pickup-points', pickupPoints)
+  .route('/payments', payments)
   .route('/seed', seed);
 
 export type AppType = typeof app;

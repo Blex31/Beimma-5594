@@ -10,7 +10,8 @@ function getRegisteredAccountType(): CustomerMode | null {
   if (typeof window === "undefined") return null;
   try {
     const account = JSON.parse(window.localStorage.getItem(CUSTOMER_KEY) || "null");
-    return account?.accountType === "retail" || account?.accountType === "mama_mboga" ? account.accountType : null;
+    return account?.accountType === "organisation" || account?.accountType === "mama_mboga" ? "mama_mboga" :
+      account?.accountType === "individual" || account?.accountType === "retail" ? "retail" : null;
   } catch {
     return null;
   }

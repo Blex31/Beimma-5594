@@ -58,7 +58,7 @@ export function CompareOverlay() {
             backgroundColor: "white",
             borderRadius: 16,
             borderWidth: 1,
-            borderColor: "#bbf7d0",
+            borderColor: "#B5DDDA",
             paddingHorizontal: 12,
             paddingVertical: 10,
             flexDirection: "row",
@@ -77,12 +77,12 @@ export function CompareOverlay() {
                 width: 32,
                 height: 32,
                 borderRadius: 10,
-                backgroundColor: "#dcfce7",
+                backgroundColor: "#E6F2EF",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Scale size={16} color="#16a34a" />
+              <Scale size={16} color="#23676A" />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
@@ -125,7 +125,7 @@ export function CompareOverlay() {
             <TouchableOpacity
               onPress={openCompare}
               style={{
-                backgroundColor: "#16a34a",
+                backgroundColor: "#38A3A5",
                 borderRadius: 10,
                 paddingHorizontal: 12,
                 paddingVertical: 8,
@@ -170,7 +170,7 @@ export function CompareOverlay() {
                   justifyContent: "center",
                 }}
               >
-                <Scale size={18} color="#16a34a" />
+                <Scale size={18} color="#23676A" />
               </View>
               <View>
                 <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>
@@ -309,7 +309,7 @@ export function CompareOverlay() {
                             marginTop: 4,
                           }}
                         >
-                          <Text style={{ fontSize: 10, fontWeight: "600", color: "#15803d" }}>
+                          <Text style={{ fontSize: 10, fontWeight: "600", color: "#23676A" }}>
                             {product.categoryName}
                           </Text>
                         </View>
@@ -321,12 +321,12 @@ export function CompareOverlay() {
                           Price
                         </Text>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>
-                          <Text style={{ fontSize: 16, fontWeight: "bold", color: "#16a34a" }}>
+                          <Text style={{ fontSize: 16, fontWeight: "bold", color: "#38A3A5" }}>
                             KES {product.price}
                           </Text>
                           {isBestPrice && (
                             <View style={{ backgroundColor: "#dcfce7", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
-                              <Text style={{ fontSize: 9, fontWeight: "bold", color: "#15803d" }}>
+                              <Text style={{ fontSize: 9, fontWeight: "bold", color: "#23676A" }}>
                                 Lowest
                               </Text>
                             </View>
@@ -400,7 +400,7 @@ export function CompareOverlay() {
                           )}
                           {product.isBestSeller && (
                             <View style={{ backgroundColor: "#dcfce7", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
-                              <Text style={{ fontSize: 10, fontWeight: "600", color: "#15803d" }}>Best Seller</Text>
+                              <Text style={{ fontSize: 10, fontWeight: "600", color: "#23676A" }}>Best Seller</Text>
                             </View>
                           )}
                           {!product.isFlashSale && !product.isBestSeller && (
@@ -425,7 +425,7 @@ export function CompareOverlay() {
                         disabled={!inStock || addToCart.isPending}
                         style={{
                           marginTop: 14,
-                          backgroundColor: inStock ? "#16a34a" : "#d1d5db",
+                          backgroundColor: inStock ? "#38A3A5" : "#d1d5db",
                           borderRadius: 10,
                           paddingVertical: 10,
                           flexDirection: "row",

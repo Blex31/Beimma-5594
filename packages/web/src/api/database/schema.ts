@@ -59,6 +59,13 @@ export const orders = sqliteTable("orders", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   userId: text("user_id").notNull().default("guest"),
   status: text("status").notNull().default("pending"), // pending | confirmed | preparing | out_for_delivery | delivered | cancelled
+  fulfilmentType: text("fulfilment_type").notNull().default("delivery"),
+  pickupPointId: integer("pickup_point_id").references(() => pickupPoints.id),
+  pickupDate: text("pickup_date"),
+  pickupSlot: text("pickup_slot"),
+  collectionCode: text("collection_code"),
+  paymentMethod: text("payment_method").notNull().default("cash_on_delivery"),
+  paymentStatus: text("payment_status").notNull().default("pending"),
   total: real("total").notNull(),
   subtotal: real("subtotal").notNull(),
   deliveryFee: real("delivery_fee").notNull().default(50),
@@ -72,6 +79,23 @@ export const orders = sqliteTable("orders", {
   riderId: integer("rider_id").references(() => riders.id),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const paymentTransactions = sqliteTable("payment_transactions", {
+  id: text("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  provider: text("provider").notNull().default("mpesa"),
+  amount: integer("amount").notNull(),
+  phoneNumber: text("phone_number").notNull(),
+  merchantRequestId: text("merchant_request_id"),
+  checkoutRequestId: text("checkout_request_id").unique(),
+  status: text("status").notNull().default("initiating"), // initiating | pending | paid | failed | review_required
+  mpesaReceiptNumber: text("mpesa_receipt_number"),
+  resultCode: text("result_code"),
+  resultDescription: text("result_description"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  paidAt: integer("paid_at", { mode: "timestamp" }),
 });
 
 export const orderItems = sqliteTable("order_items", {
@@ -230,13 +254,48 @@ export const customerAccounts = sqliteTable("customer_accounts", {
   email: text("email").notNull().unique(),
   phone: text("phone").notNull(),
   passwordHash: text("password_hash").notNull(),
-  accountType: text("account_type").notNull().default("retail"), // retail | mama_mboga
+  accountType: text("account_type").notNull().default("individual"), // individual | organisation
   businessName: text("business_name"),
-  businessType: text("business_type"),
+  businessType: text("business_type"), // legacy category alias
   businessLocation: text("business_location"),
-  approvalStatus: text("approval_status").notNull().default("not_required"), // not_required | pending_review | approved | rejected
+  organisationType: text("organisation_type"),
+  legalForm: text("legal_form"),
+  beimmaBusinessId: text("beimma_business_id").unique(),
+  approvalStatus: text("approval_status").notNull().default("not_required"), // not_required | pending_review | approved | rejected | suspended
+  wholesaleEnabled: integer("wholesale_enabled", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const staffAccounts = sqliteTable("staff_accounts", {
+  id: text("id").primaryKey(),
+  fullName: text("full_name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("viewer"), // owner | admin | procurement | fulfilment | viewer
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  lastLoginAt: integer("last_login_at", { mode: "timestamp" }),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const staffSessions = sqliteTable("staff_sessions", {
+  id: text("id").primaryKey(),
+  staffId: text("staff_id").notNull().references(() => staffAccounts.id),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const staffAuditLogs = sqliteTable("staff_audit_logs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  staffId: text("staff_id").references(() => staffAccounts.id),
+  staffEmail: text("staff_email").notNull(),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id"),
+  metadataJson: text("metadata_json"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });
 
 export const customerSessions = sqliteTable("customer_sessions", {
@@ -246,6 +305,51 @@ export const customerSessions = sqliteTable("customer_sessions", {
   expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
   createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
 });
+ 
+export const businessIdentifiers = sqliteTable("business_identifiers", {
+  id: text("id").primaryKey(),
+  customerId: text("customer_id").notNull().references(() => customerAccounts.id),
+  identifierType: text("identifier_type").notNull(),
+  issuer: text("issuer"),
+  identifierValue: text("identifier_value").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp" }),
+  verificationStatus: text("verification_status").notNull().default("pending"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const organisationMembers = sqliteTable("organisation_members", {
+  id: text("id").primaryKey(),
+  organisationId: text("organisation_id").notNull().references(() => customerAccounts.id),
+  customerId: text("customer_id").notNull().references(() => customerAccounts.id),
+  memberRole: text("member_role").notNull().default("owner"),
+  memberStatus: text("member_status").notNull().default("active"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const pickupPoints = sqliteTable("pickup_points", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  county: text("county").notNull(),
+  town: text("town").notNull(),
+  area: text("area"),
+  address: text("address").notNull(),
+  phone: text("phone"),
+  instructions: text("instructions"),
+  capacityPerSlot: integer("capacity_per_slot").notNull().default(20),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
+export const mealPlans = sqliteTable("meal_plans", {
+  id: text("id").primaryKey(),
+  customerId: text("customer_id").notNull().references(() => customerAccounts.id),
+  weekStart: text("week_start").notNull(),
+  servings: integer("servings").notNull().default(1),
+  planJson: text("plan_json").notNull().default("{}"),
+  createdAt: integer("created_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).$defaultFn(() => new Date()),
+});
+
 
 // Mama Mboga and other business buyers can request bulk quotes without
 // exposing internal wholesale rates or reserving stock.

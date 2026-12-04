@@ -111,8 +111,8 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f9fafb" }}>
-      {/* Persistent Global Header */}
+    <View style={{ flex: 1, backgroundColor: "#F7FAF8" }}>
+      {/* Persistent Global Green Header */}
       <SafeAreaView
         edges={["top", "left", "right"]}
         style={{ backgroundColor: "#38A3A5", zIndex: 60 }}
@@ -128,9 +128,9 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
             }}
           >
             <View>
-              <Text style={{ color: "#B5DDDA", fontSize: 11 }}>Deliver to</Text>
-              <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>
-                Nairobi, Kenya 📍
+              <Text style={{ color: "#B5DDDA", fontSize: 11 }}>SHOPPING IN KENYA</Text>
+              <Text style={{ color: "white", fontSize: 14, fontWeight: "bold" }}>
+                Choose delivery or pickup at checkout
               </Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -152,18 +152,7 @@ export function GlobalSearchShell({ children }: GlobalSearchShellProps) {
                   </Text>
                 </View>
               )}
-              <View
-                style={{
-                  backgroundColor: "rgba(255,255,255,0.2)",
-                  borderRadius: 20,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                }}
-              >
-                <Text style={{ color: "white", fontSize: 11, fontWeight: "600" }}>
-                  ⚡ 30 min
-                </Text>
-              </View>
+
             </View>
           </View>
 

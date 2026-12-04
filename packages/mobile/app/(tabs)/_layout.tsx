@@ -28,28 +28,28 @@ function CartTabIcon({ color, size }: { color: string; size: number }) {
 export default function TabLayout() {
   return (
     <GlobalSearchShell>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: "#38A3A5",
-          tabBarInactiveTintColor: "#9ca3af",
-          tabBarStyle: {
-            backgroundColor: "white",
-            borderTopWidth: 1,
-            borderTopColor: "#f3f4f6",
-            paddingTop: 4,
-            paddingBottom: 4,
-            height: 60,
-          },
-          tabBarLabelStyle: { fontSize: 10, fontWeight: "600", marginTop: 2 },
-        }}
-      >
-        <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
-        <Tabs.Screen name="categories" options={{ title: "Categories", tabBarIcon: ({ color, size }) => <Grid3x3 color={color} size={size} /> }} />
-        <Tabs.Screen name="cart" options={{ title: "Cart", tabBarIcon: (props) => <CartTabIcon {...props} /> }} />
-        <Tabs.Screen name="orders" options={{ title: "Orders", tabBarIcon: ({ color, size }) => <Package color={color} size={size} /> }} />
-        <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
-      </Tabs>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: "#38A3A5",
+        tabBarInactiveTintColor: "#9ca3af",
+        tabBarStyle: {
+          backgroundColor: "white",
+          borderTopWidth: 1,
+          borderTopColor: "#f3f4f6",
+          paddingTop: 4,
+          paddingBottom: 4,
+          height: 60,
+        },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: "600", marginTop: 2 },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
+      <Tabs.Screen name="categories" options={{ title: "Categories", tabBarIcon: ({ color, size }) => <Grid3x3 color={color} size={size} /> }} />
+      <Tabs.Screen name="cart" options={{ title: "Cart", tabBarIcon: (props) => <CartTabIcon {...props} /> }} />
+      <Tabs.Screen name="orders" options={{ title: "Orders", tabBarIcon: ({ color, size }) => <Package color={color} size={size} /> }} />
+      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
+    </Tabs>
     </GlobalSearchShell>
   );
 }

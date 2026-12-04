@@ -10,9 +10,9 @@ const clean = (value: unknown, max = 160) =>
 export const business = new Hono()
   .post("/quote-requests", async (c) => {
     const customer = await getAuthenticatedCustomer(c.req.header("Authorization"));
-    if (!customer) return c.json({ error: "Sign in with your Mama Mboga or business account to request bulk pricing." }, 401);
-    if (customer.accountType !== "mama_mboga") {
-      return c.json({ error: "Bulk quotation requests are available to Mama Mboga and approved business-type accounts." }, 403);
+    if (!customer) return c.json({ error: "Sign in with your business or organisation account to request bulk pricing." }, 401);
+    if (customer.accountType !== "organisation") {
+      return c.json({ error: "Bulk quotation requests are available to business and organisation accounts after registration." }, 403);
     }
 
     const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;

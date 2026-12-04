@@ -3,7 +3,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
-import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star } from "lucide-react-native";
+import { MapPin, Tag, Package, ChevronRight, Phone, Mail, Info, Star, CalendarDays, Sparkles } from "lucide-react-native";
 import { setCustomerAccountType } from "../../lib/customer-mode";
 import { clearCustomerSession, getCustomerProfile } from "../../lib/customer-auth";
 
@@ -49,9 +49,9 @@ export default function ProfileScreen() {
   const customer = getCustomerProfile();
 
   const { data: ordersData } = useQuery({
-    queryKey: ["orders", "guest"],
+    queryKey: ["orders", sessionId],
     queryFn: async () => {
-      const res = await api.orders.$get({ query: { userId: "guest" } });
+      const res = await api.orders.$get({ query: { sessionId } });
       return res.json();
     },
   });
@@ -77,6 +77,31 @@ export default function ProfileScreen() {
   const delivered = orders.filter((o: any) => o.status === "delivered").length;
   const active = orders.filter((o: any) => !["delivered", "cancelled"].includes(o.status)).length;
 
+  const signOut = () => {
+    const performSignOut = () => {
+      void (async () => {
+        try {
+          await api.auth.logout.$post();
+        } catch {
+          // Always clear local credentials even if the server is unreachable.
+        } finally {
+          clearCustomerSession();
+          setCustomerAccountType(null);
+          router.replace("/auth" as any);
+        }
+      })();
+    };
+
+    if (Platform.OS === "web") {
+      performSignOut();
+      return;
+    }
+    Alert.alert("Sign out", "Are you sure you want to sign out?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Sign out", style: "destructive", onPress: performSignOut },
+    ]);
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
@@ -89,30 +114,17 @@ export default function ProfileScreen() {
                   <Text style={{ fontSize: 24 }}>{customer.accountType === "mama_mboga" ? "🥬" : "🏡"}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontWeight: "bold", color: "#111827" }}>{customer.accountType === "mama_mboga" ? "Mama Mboga / Business" : "Retail customer"}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: "bold", color: "#111827" }}>{customer.accountType === "mama_mboga" ? "Business / Organisation" : "Individual / Household"}</Text>
                   <Text style={{ marginTop: 3, fontSize: 11, color: "#6b7280" }}>{customer.fullName} · {customer.email}</Text>
                   {customer.businessName ? <Text style={{ marginTop: 2, fontSize: 11, color: "#6b7280" }}>{customer.businessName} · {customer.businessLocation}</Text> : null}
+                  {customer.beimmaBusinessId ? <Text style={{ marginTop: 2, fontSize: 11, color: "#23676A", fontWeight: "700" }}>Beimma ID: {customer.beimmaBusinessId}</Text> : null}
                 </View>
               </View>
               {customer.accountType === "mama_mboga" && <View style={{ marginTop: 13, borderRadius: 11, backgroundColor: customer.approvalStatus === "approved" ? "#E6F2EF" : "#FFF7E6", padding: 12 }}>
-                <Text style={{ fontSize: 12, fontWeight: "bold", color: customer.approvalStatus === "approved" ? "#23676A" : "#92400e" }}>{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : "Business account pending review"}</Text>
-                <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#6b7280" }}>Beimma reviews business details before approved business pricing is enabled.</Text>
+                <Text style={{ fontSize: 12, fontWeight: "bold", color: customer.approvalStatus === "approved" ? "#23676A" : "#92400e" }}>{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : customer.approvalStatus === "suspended" ? "Business account suspended" : "Business account pending review"}</Text>
+                <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#6b7280" }}>Verification and trade pricing are separate. Beimma staff enable wholesale pricing after review.</Text>
               </View>}
-              <TouchableOpacity onPress={() => {
-                const performSignOut = () => {
-                  clearCustomerSession();
-                  setCustomerAccountType(null);
-                  router.replace("/auth" as any);
-                };
-                if (Platform.OS === "web") {
-                  performSignOut();
-                } else {
-                  Alert.alert("Sign out", "Are you sure you want to sign out?", [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Sign out", style: "destructive", onPress: performSignOut },
-                  ]);
-                }
-              }} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
+              <TouchableOpacity onPress={signOut} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ fontSize: 13, fontWeight: "600", color: "#334155" }}>Sign out</Text>
               </TouchableOpacity>
             </> : <>
@@ -164,7 +176,7 @@ export default function ProfileScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: "600", color: "#111827" }}>
-                    {promo.discountType === "percent" || promo.discountType === "percentage"
+                    {promo.discountType === "percentage"
                       ? `${promo.discountValue}% off`
                       : `KES ${promo.discountValue} off`}
                   </Text>
@@ -180,6 +192,8 @@ export default function ProfileScreen() {
 
         {/* Quick links */}
         <Section title="My Account">
+          <NavItem icon={<CalendarDays size={18} color="#38A3A5" />} label="Weekly meal planner" onPress={() => router.push("/meal-planner" as any)} />
+          <NavItem icon={<Sparkles size={18} color="#38A3A5" />} label="Beimma AI Kitchen" onPress={() => router.push("/ai-kitchen" as any)} />
           <NavItem
             icon={<Package size={18} color="#38A3A5" />}
             label="My Orders"

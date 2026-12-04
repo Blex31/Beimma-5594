@@ -19,12 +19,24 @@ export default function ProcurementPage() {
   const [batch, setBatch] = useState<Record<number, string>>({});
   const [rejectionReason, setRejectionReason] = useState<Record<number, string>>({});
 
-  const suppliersQ = useQuery({ queryKey: ["bem-suppliers"], queryFn: async () => (await api.procurement.suppliers.$get()).json() });
-  const ordersQ = useQuery({ queryKey: ["bem-pos"], queryFn: async () => (await api.procurement["purchase-orders"].$get()).json() });
-  const productsQ = useQuery({ queryKey: ["bem-products"], queryFn: async () => (await api.products.$get()).json() });
-  const inventoryQ = useQuery({ queryKey: ["bem-inventory"], queryFn: async () => (await api.procurement.inventory.summary.$get()).json() });
-  const movementsQ = useQuery({ queryKey: ["bem-movements"], queryFn: async () => (await api.procurement.inventory.movements.$get()).json() });
-  const quotesQ = useQuery({ queryKey: ["bem-business-quotes"], queryFn: async () => (await api.admin["business-quote-requests"].$get()).json() });
+  const staffSessionQ = useQuery({
+    queryKey: ["staff-session"],
+    queryFn: async () => {
+      const response = await api["staff-auth"].me.$get();
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Please sign in to access procurement.");
+      return payload.staff;
+    },
+  });
+  const staff = staffSessionQ.data;
+  const canAccess = !!staff && ["owner", "admin", "procurement"].includes(staff.role);
+
+  const suppliersQ = useQuery({ queryKey: ["bem-suppliers"], queryFn: async () => (await api.procurement.suppliers.$get()).json(), enabled: canAccess });
+  const ordersQ = useQuery({ queryKey: ["bem-pos"], queryFn: async () => (await api.procurement["purchase-orders"].$get()).json(), enabled: canAccess });
+  const productsQ = useQuery({ queryKey: ["bem-products"], queryFn: async () => (await api.products.$get()).json(), enabled: canAccess });
+  const inventoryQ = useQuery({ queryKey: ["bem-inventory"], queryFn: async () => (await api.procurement.inventory.summary.$get()).json(), enabled: canAccess });
+  const movementsQ = useQuery({ queryKey: ["bem-movements"], queryFn: async () => (await api.procurement.inventory.movements.$get()).json(), enabled: canAccess });
+  const quotesQ = useQuery({ queryKey: ["bem-business-quotes"], queryFn: async () => (await api.admin["business-quote-requests"].$get()).json(), enabled: canAccess });
   const updateQuoteStatus = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: string }) => (await api.admin["business-quote-requests"][":id"].status.$patch({ param: { id: String(id) }, json: { status } as any })).json(),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["bem-business-quotes"] }),
@@ -68,6 +80,15 @@ export default function ProcurementPage() {
   const inventory = inventoryQ.data;
   const quotes = quotesQ.data?.requests ?? [];
   const openOrders = orders.filter((order: any) => ["ordered", "partially_received"].includes(order.status));
+
+  if (staffSessionQ.isLoading) return <div className="flex min-h-screen items-center justify-center bg-[#F7F8F4] text-sm text-slate-500">Checking staff access...</div>;
+  if (!canAccess) return <div className="flex min-h-screen items-center justify-center bg-[#F7F8F4] p-4">
+    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
+      <h1 className="text-xl font-bold text-slate-900">Procurement access required</h1>
+      <p className="mt-2 text-sm leading-6 text-slate-600">{staffSessionQ.isError ? "Sign in with a Beimma staff account to continue." : "Your assigned staff role does not include procurement access."}</p>
+      <Link to="/admin" className="mt-5 inline-flex rounded-xl bg-[#23676A] px-4 py-3 text-sm font-semibold text-white">Go to staff sign in</Link>
+    </div>
+  </div>;
 
   return <div className="min-h-screen bg-[#F7F8F4] text-slate-900">
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">

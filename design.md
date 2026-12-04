@@ -1,7 +1,7 @@
 # Beimma Design System
 
 ## Brand
-**Name:** Beimma — Agricultural Procurement, Wholesale, Distribution & Retail
+**Name:** Beimma — Household & Business Grocery E-commerce, Procurement, Wholesale & Distribution
 **Tagline:** Quality produce. Reliable supply.
 **Personality:** dependable, quality-led, practical, transparent and distinctly Kenyan.
 **Voice:** clear, confident and helpful. Explain product quality, pack sizes, availability, pricing and fulfilment plainly.
@@ -17,8 +17,8 @@
 - Primary: `#38A3A5` (Beimma teal) — main buttons, selected states, active highlights.
 - Primary Light: `#E6F2EF` (soft teal) — section backgrounds, info pill backgrounds, success surfaces.
 - Primary Dark: `#23676A` (deep teal) — headings, dark button text, strong emphasis.
-- Accent: `#FFDA63` (orange-500) — promo banners, callout chips, urgency states.
-- Accent Light: `#FFF7D7` (orange-50) — highlight surfaces, pill backgrounds.
+- Accent: `#FFDA63` (warm yellow) — promo banners, callout chips and seasonal highlights.
+- Accent Light: `#FFF7D7` (soft warm yellow) — highlight surfaces and pill backgrounds.
 
 ### Neutral palette
 - Background: `#f9fafb` (gray-50) — page canvas.
@@ -35,7 +35,7 @@
 - Info: `#0ea5e9` — onboarding tips, progress notes.
 
 ### Usage guidance
-- Use the primary color for primary CTAs and active navigation states only.
+- Use Beimma teal (`#38A3A5`) for primary CTAs and active navigation states only.
 - Use accent color sparingly to preserve its impact for promos and urgent action.
 - Use neutral surfaces with high contrast text for accessibility.
 - Reserve error and warning colors for states, not decorative elements.
@@ -83,8 +83,8 @@
 
 ## Component Guidelines
 ### Buttons
-- Primary button: filled `#16a34a` with white text, rounded-full, shadow for elevation.
-- Secondary button: white background, `#16a34a` border, text in primary.
+- Primary button: filled `#38A3A5` with white text, rounded-full, shadow for elevation.
+- Secondary button: white background, `#38A3A5` border and teal text.
 - Ghost button: transparent background, dark text, subtle hover state.
 - Destructive button: `#ef4444` background or outline for delete/remove actions.
 - Button states: default, hover, pressed, disabled.
@@ -100,14 +100,14 @@
 ### Inputs & forms
 - Field height: 44px default, 52px large.
 - Border: `1px solid #d1d5db`, radius 12px.
-- Focus state: ring or border in primary green.
+- Focus state: ring or border in Beimma teal (`#38A3A5`).
 - Error state: border `#ef4444` + text caption.
 - Helper text: small and muted below the input.
 
 ### Badges & tags
 - Badge radius: 9999px (pill shape).
-- Info badge: `#dcfce7` background, `#166534` text.
-- Promo badge: `#f97316` background, white text.
+- Info badge: `#E6F2EF` background, `#23676A` text.
+- Promo badge: `#FFF7D7` background, `#23676A` text.
 - Status badge: `#eff6ff` background, `#0369a1` text for info; `#dcfce7`/`#065f46` for success.
 
 ### Navigation
@@ -202,14 +202,16 @@
 ## Notes
 - Keep the design cohesive across mobile, web, and desktop clients.
 - Favor readability and clarity over decorative complexity.
-- Use brand green consistently for trust and momentum.
-- Keep promo and urgency color usage intentional to avoid visual clutter.
+- Use Beimma teal consistently for trust and momentum.
+- Use warm yellow (`#FFDA63`) as a restrained accent; reserve semantic status colours for status only.
 
 ## Design Tokens
-- `color-primary`: `#16a34a`
-- `color-primary-light`: `#dcfce7`
-- `color-primary-dark`: `#14532d`
-- `color-accent`: `#f97316`
+- `color-primary`: `#38A3A5`
+- `color-primary-light`: `#E6F2EF`
+- `color-primary-dark`: `#23676A`
+- `color-accent`: `#FFDA63`
+- `color-accent-light`: `#FFF7D7`
+- `color-cream`: `#F5F5DC`
 - `color-background`: `#f9fafb`
 - `color-surface`: `#ffffff`
 - `color-border`: `#e5e7eb`

@@ -2,20 +2,35 @@ import { Hono } from "hono";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { eq, and, gte, lte } from "drizzle-orm";
+import { getAuthenticatedCustomer } from "../auth";
 
-// Customer-facing catalog responses deliberately exclude internal wholesale pricing.
-const publicProduct = (
+// Never expose wholesalePrice itself. Only approved organisations with the
+// explicit entitlement receive the wholesale amount in the public price field.
+const customerProduct = (
   product: typeof schema.products.$inferSelect,
+  wholesaleEnabled: boolean,
   categoryName: string | null = null
 ) => {
-  const { wholesalePrice: _internalWholesalePrice, ...safeProduct } = product;
-  return { ...safeProduct, categoryName };
+  const { wholesalePrice, ...safeProduct } = product;
+  return {
+    ...safeProduct,
+    price: wholesaleEnabled && wholesalePrice !== null ? wholesalePrice : safeProduct.price,
+    categoryName,
+  };
 };
+
+async function hasWholesaleAccess(authorization?: string) {
+  const customer = await getAuthenticatedCustomer(authorization);
+  return customer?.accountType === "organisation" &&
+    customer.approvalStatus === "approved" &&
+    customer.wholesaleEnabled === true;
+}
 
 export const products = new Hono()
   .get("/", async (c) => {
+    const wholesaleEnabled = await hasWholesaleAccess(c.req.header("Authorization"));
     const categoryId = c.req.query("categoryId");
-    const search = c.req.query("search")?.trim();
+    const search = c.req.query("search")?.trim().toLowerCase();
     const featured = c.req.query("featured");
     const flashSale = c.req.query("flashSale");
     const bestSeller = c.req.query("bestSeller");
@@ -34,50 +49,52 @@ export const products = new Hono()
       conditions.push(lte(schema.products.price, Number(maxPriceParam)));
     }
 
-    const allCategories = await db.select().from(schema.categories);
-    const categoryNames = new Map(allCategories.map((cat) => [cat.id, cat.name]));
-
+    const categories = await db.select().from(schema.categories);
+    const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
     const rows = conditions.length
       ? await db.select().from(schema.products).where(and(...conditions))
       : await db.select().from(schema.products);
 
-    const enriched = rows.map((row) =>
-      publicProduct(row, row.categoryId ? categoryNames.get(row.categoryId) ?? null : null)
+    const enriched = rows.map((product) =>
+      customerProduct(
+        product,
+        wholesaleEnabled,
+        product.categoryId ? categoryNames.get(product.categoryId) ?? null : null
+      )
     );
-
     const filtered = search
-      ? enriched.filter((item) => {
-          const term = search.toLowerCase();
-          return (
-            item.name.toLowerCase().includes(term) ||
-            (item.description || "").toLowerCase().includes(term) ||
-            (item.categoryName || "").toLowerCase().includes(term)
-          );
-        })
+      ? enriched.filter((product) =>
+          product.name.toLowerCase().includes(search) ||
+          (product.description || "").toLowerCase().includes(search) ||
+          (product.categoryName || "").toLowerCase().includes(search)
+        )
       : enriched;
 
     return c.json({ products: filtered }, 200);
   })
   .get("/:id", async (c) => {
+    const wholesaleEnabled = await hasWholesaleAccess(c.req.header("Authorization"));
     const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Not found" }, 404);
+
     const [product] = await db.select().from(schema.products).where(eq(schema.products.id, id));
     if (!product) return c.json({ error: "Not found" }, 404);
 
-    const allCategories = await db.select().from(schema.categories);
-    const categoryNames = new Map(allCategories.map((cat) => [cat.id, cat.name]));
-    const catName = product.categoryId ? categoryNames.get(product.categoryId) ?? null : null;
-
+    const categories = await db.select().from(schema.categories);
+    const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+    const categoryName = product.categoryId ? categoryNames.get(product.categoryId) ?? null : null;
     const related = product.categoryId
       ? await db.select().from(schema.products).where(eq(schema.products.categoryId, product.categoryId)).limit(5)
       : [];
-    return c.json(
-      {
-        product: publicProduct(product, catName),
-        related: related
-          .filter((item) => item.id !== id)
-          .map((item) => publicProduct(item, item.categoryId ? categoryNames.get(item.categoryId) ?? null : null)),
-      },
-      200
-    );
+
+    return c.json({
+      product: customerProduct(product, wholesaleEnabled, categoryName),
+      related: related
+        .filter((item) => item.id !== id)
+        .map((item) => customerProduct(
+          item,
+          wholesaleEnabled,
+          item.categoryId ? categoryNames.get(item.categoryId) ?? null : null
+        )),
+    }, 200);
   });

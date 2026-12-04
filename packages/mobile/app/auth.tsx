@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Leaf, Store } from "lucide-react-native";
 import { api } from "../lib/api";
-import { saveCustomerSession } from "../lib/customer-auth";
+import { getCustomerToken, saveCustomerSession } from "../lib/customer-auth";
 import { setCustomerAccountType, type CustomerMode } from "../lib/customer-mode";
 
 const fieldStyle = {
@@ -23,25 +23,37 @@ export default function AuthScreen() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [businessType, setBusinessType] = useState("market_stall");
+  const [businessType, setBusinessType] = useState("market_trader");
+  const [legalForm, setLegalForm] = useState("sole_proprietor");
+  const [identifierType, setIdentifierType] = useState("");
+  const [identifierValue, setIdentifierValue] = useState("");
   const [businessLocation, setBusinessLocation] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (getCustomerToken()) router.replace("/(tabs)" as any);
+  }, [router]);
+
   async function submit() {
     setError("");
-    if (screen === "signup" && !accountType) return setError("Choose Retail customer or Mama Mboga / Business.");
+    if (screen === "signup" && !accountType) return setError("Choose Individual / Household or Business / Organisation.");
     if (screen === "signup" && password !== confirmPassword) return setError("Your passwords do not match.");
     if (password.length < 8) return setError("Your password must have at least 8 characters.");
     setLoading(true);
     try {
       const response = screen === "signup"
-        ? await api.auth.register.$post({ json: { accountType, fullName, email, phone, password, businessName, businessType, businessLocation } as any })
+        ? await api.auth.register.$post({ json: {
+            accountType, fullName, email, phone, password, businessName,
+            businessType, organisationType: businessType, legalForm,
+            identifierType, identifierValue, businessLocation,
+          } as any })
         : await api.auth.login.$post({ json: { email, password } });
       const result = await response.json().catch(() => ({})) as any;
       if (!response.ok) throw new Error(result.error || "Could not complete your request.");
-      saveCustomerSession(result.token, result.user);
-      setCustomerAccountType(result.user.accountType);
+      const profile = { ...result.user, accountType: result.user.accountType === "organisation" ? "mama_mboga" : "retail" };
+      saveCustomerSession(result.token, profile);
+      setCustomerAccountType(profile.accountType);
       router.replace("/(tabs)" as any);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Something went wrong. Please try again.");
@@ -67,15 +79,15 @@ export default function AuthScreen() {
           <View style={{ flexDirection: "row", gap: 10, marginBottom: 18 }}>
             <TouchableOpacity onPress={() => setAccountType("retail")} style={{ flex: 1, backgroundColor: accountType === "retail" ? "#E6F2EF" : "white", borderWidth: accountType === "retail" ? 2 : 1, borderColor: accountType === "retail" ? "#38A3A5" : "#e5e7eb", borderRadius: 16, padding: 13 }}>
               <Text style={{ fontSize: 23 }}>🏡</Text>
-              <Text style={{ marginTop: 7, fontSize: 14, fontWeight: "bold", color: "#17212b" }}>Retail customer</Text>
+              <Text style={{ marginTop: 7, fontSize: 14, fontWeight: "bold", color: "#17212b" }}>Individual / Household</Text>
               <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#64748b" }}>For my home and family</Text>
               <Text style={{ marginTop: 9, fontSize: 10, color: "#23676A", fontWeight: "bold" }}>{accountType === "retail" ? "SELECTED" : "CHOOSE RETAIL"}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setAccountType("mama_mboga")} style={{ flex: 1, backgroundColor: accountType === "mama_mboga" ? "#E6F2EF" : "white", borderWidth: accountType === "mama_mboga" ? 2 : 1, borderColor: accountType === "mama_mboga" ? "#38A3A5" : "#e5e7eb", borderRadius: 16, padding: 13 }}>
               <Text style={{ fontSize: 23 }}>🥬</Text>
-              <Text style={{ marginTop: 7, fontSize: 14, fontWeight: "bold", color: "#17212b" }}>Mama Mboga / Business</Text>
-              <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#64748b" }}>For my shop or business</Text>
-              <Text style={{ marginTop: 9, fontSize: 10, color: "#23676A", fontWeight: "bold" }}>{accountType === "mama_mboga" ? "SELECTED" : "CHOOSE BUSINESS"}</Text>
+              <Text style={{ marginTop: 7, fontSize: 14, fontWeight: "bold", color: "#17212b" }}>Business / Organisation</Text>
+              <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#64748b" }}>For my organisation or institution</Text>
+              <Text style={{ marginTop: 9, fontSize: 10, color: "#23676A", fontWeight: "bold" }}>{accountType === "mama_mboga" ? "SELECTED" : "CHOOSE ORGANISATION"}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -94,22 +106,37 @@ export default function AuthScreen() {
 
           {screen === "signup" && accountType === "mama_mboga" && (
             <View style={{ marginTop: 17, borderRadius: 14, borderWidth: 1, borderColor: "#B5DDDA", backgroundColor: "#F7FBF9", padding: 13 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}><Store color="#23676A" size={18}/><Text style={{ fontSize: 14, fontWeight: "bold", color: "#17212b" }}>Your business details</Text></View>
-              <Text style={{ marginTop: 11, fontSize: 12, color: "#475569", fontWeight: "600" }}>Shop / business name</Text>
-              <TextInput value={businessName} onChangeText={setBusinessName} placeholder="e.g. Wendo Fresh Veg" style={fieldStyle}/>
-              <Text style={{ marginTop: 11, fontSize: 12, color: "#475569", fontWeight: "600" }}>Type of business</Text>
+              <Text style={{ fontSize: 14, fontWeight: "bold", color: "#17212b" }}>Organisation details</Text>
+              <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#64748b" }}>For traders, shops, hotels, restaurants, schools, hospitals and other institutions.</Text>
+              <Text style={{ marginTop: 12, fontSize: 12, fontWeight: "600", color: "#475569" }}>Organisation / trading name</Text>
+              <TextInput value={businessName} onChangeText={setBusinessName} placeholder="e.g. Acacia Hotel or Wendo Fresh Veg" style={fieldStyle}/>
+              <Text style={{ marginTop: 12, fontSize: 12, fontWeight: "600", color: "#475569" }}>Organisation category</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 7 }}>
                 {[
-                  { value: "market_stall", label: "Market stall" },
-                  { value: "grocery_shop", label: "Grocery / kiosk" },
-                  { value: "restaurant", label: "Restaurant" },
-                  { value: "retailer", label: "Produce retailer" },
-                  { value: "other", label: "Other" },
-                ].map(option => <TouchableOpacity key={option.value} onPress={() => setBusinessType(option.value)} style={{ borderWidth: 1, borderColor: businessType === option.value ? "#38A3A5" : "#e2e8f0", backgroundColor: businessType === option.value ? "#E6F2EF" : "white", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}><Text style={{ fontSize: 11, fontWeight: "600", color: "#23676A" }}>{option.label}</Text></TouchableOpacity>)}
+                  ["market_trader","Market trader"],["grocery_shop","Grocery shop"],["retail_shop","Retail shop"],
+                  ["hotel","Hotel / lodge"],["restaurant","Restaurant / café"],["school","School / college"],
+                  ["hospital","Hospital"],["caterer","Caterer"],["ngo_office","NGO / office"],["other","Other"],
+                ].map(([value,label])=><TouchableOpacity key={value} onPress={()=>setBusinessType(value)} style={{ borderWidth: 1, borderColor: businessType===value?"#23676A":"#dbe3e7", backgroundColor:businessType===value?"#E6F2EF":"white", paddingHorizontal:10, paddingVertical:8, borderRadius:10 }}><Text style={{fontSize:11,color:"#334155"}}>{label}</Text></TouchableOpacity>)}
               </View>
-              <Text style={{ marginTop: 11, fontSize: 12, color: "#475569", fontWeight: "600" }}>Market / town / shop location</Text>
-              <TextInput value={businessLocation} onChangeText={setBusinessLocation} placeholder="e.g. Kitengela market, Athi River" style={fieldStyle}/>
-              <Text style={{ marginTop: 10, fontSize: 11, lineHeight: 16, color: "#23676A" }}>Your business account will be marked Pending review. Approved business pricing is only enabled after Beimma reviews your details.</Text>
+              <Text style={{ marginTop: 12, fontSize: 12, fontWeight: "600", color: "#475569" }}>Legal form</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 7 }}>
+                {[
+                  ["sole_proprietor","Sole proprietor"],["registered_business_name","Registered business"],
+                  ["partnership","Partnership"],["limited_company","Limited company"],["institution","Institution"],["informal","Informal / unregistered"],
+                ].map(([value,label])=><TouchableOpacity key={value} onPress={()=>setLegalForm(value)} style={{ borderWidth: 1, borderColor: legalForm===value?"#23676A":"#dbe3e7", backgroundColor:legalForm===value?"#E6F2EF":"white", paddingHorizontal:10, paddingVertical:8, borderRadius:10 }}><Text style={{fontSize:11,color:"#334155"}}>{label}</Text></TouchableOpacity>)}
+              </View>
+              <Text style={{ marginTop: 12, fontSize: 12, fontWeight: "600", color: "#475569" }}>County / town / operating area</Text>
+              <TextInput value={businessLocation} onChangeText={setBusinessLocation} placeholder="e.g. Kitengela, Kajiado County" style={fieldStyle}/>
+              <Text style={{ marginTop: 12, fontSize: 12, fontWeight: "600", color: "#475569" }}>Identifier type (optional)</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 7 }}>
+                {[
+                  ["","Manual review"],["brs_business_name","BRS business name"],["brs_company","BRS company number"],
+                  ["kra_pin","KRA PIN"],["tra_licence","TRA licence"],["institutional_registration","Institution licence"],
+                  ["county_permit","County permit"],["other","Other"],
+                ].map(([value,label])=><TouchableOpacity key={value || "manual"} onPress={()=>setIdentifierType(value)} style={{ borderWidth: 1, borderColor: identifierType===value?"#23676A":"#dbe3e7", backgroundColor:identifierType===value?"#E6F2EF":"white", paddingHorizontal:10, paddingVertical:8, borderRadius:10 }}><Text style={{fontSize:11,color:"#334155"}}>{label}</Text></TouchableOpacity>)}
+              </View>
+              <TextInput value={identifierValue} onChangeText={setIdentifierValue} placeholder="Identifier number (if available)" style={fieldStyle}/>
+              <Text style={{ marginTop: 8, fontSize: 11, lineHeight: 16, color: "#23676A" }}>Beimma issues a Business ID. Informal traders can request manual verification. Wholesale prices require approval.</Text>
             </View>
           )}
 

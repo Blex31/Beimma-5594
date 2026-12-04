@@ -157,6 +157,15 @@ export default function HomePage() {
         </div>
       </div>
 
+      <section className="mb-8 flex flex-col gap-4 rounded-2xl border border-[#B5DDDA] bg-[#F5F5DC] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[#23676A]">BEIMMA AI KITCHEN</p>
+          <h2 className="text-xl font-bold text-[#23676A]">Plan meals. Shop smarter. Waste less.</h2>
+          <p className="mt-1 max-w-2xl text-sm text-slate-600">Get Kenyan recipe ideas from your basket, build a grocery list for the week or let Beimma suggest lunch and dinner.</p>
+        </div>
+        <Link to="/ai-kitchen" className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#23676A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#38A3A5]">Open AI Kitchen</Link>
+      </section>
+
       <PromoCarousel />
 
       {/* Categories */}

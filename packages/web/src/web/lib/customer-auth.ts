@@ -1,4 +1,4 @@
-export type CustomerAccountType = "retail" | "mama_mboga";
+export type CustomerAccountType = "individual" | "organisation";
 
 export interface CustomerProfile {
   id: string;
@@ -9,7 +9,11 @@ export interface CustomerProfile {
   businessName?: string | null;
   businessType?: string | null;
   businessLocation?: string | null;
-  approvalStatus: "not_required" | "pending_review" | "approved" | "rejected";
+  organisationType?: string | null;
+  legalForm?: string | null;
+  beimmaBusinessId?: string | null;
+  wholesaleEnabled?: boolean;
+  approvalStatus: "not_required" | "pending_review" | "approved" | "rejected" | "suspended";
 }
 
 const TOKEN_KEY = "beimma_customer_token";
@@ -25,8 +29,12 @@ export function getStoredCustomer(): CustomerProfile | null {
   try {
     const value = window.localStorage.getItem(CUSTOMER_KEY);
     if (!value) return null;
-    const customer = JSON.parse(value) as CustomerProfile;
-    return customer && (customer.accountType === "retail" || customer.accountType === "mama_mboga") ? customer : null;
+    const stored = JSON.parse(value) as Record<string, unknown>;
+    const legacyType = stored?.accountType;
+    const accountType = legacyType === "retail" ? "individual" :
+      legacyType === "mama_mboga" ? "organisation" : legacyType;
+    if (!stored || (accountType !== "individual" && accountType !== "organisation")) return null;
+    return { ...stored, accountType } as CustomerProfile;
   } catch {
     return null;
   }

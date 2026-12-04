@@ -12,6 +12,8 @@ import AdminPage from "./pages/admin";
 import ProcurementPage from "./pages/procurement";
 import RiderPage from "./pages/rider";
 import AuthPage from "./pages/auth";
+import MealPlannerPage from "./pages/meal-planner";
+import AiKitchenPage from "./pages/ai-kitchen";
 import { Provider } from "./components/provider";
 import { AgentFeedback } from "@runablehq/website-runtime";
 
@@ -29,6 +31,8 @@ function App() {
         <Route path="/orders" component={OrdersPage} />
         <Route path="/profile" component={ProfilePage} />
         <Route path="/business-quote" component={BusinessQuotePage} />
+        <Route path="/meal-planner" component={MealPlannerPage} />
+        <Route path="/ai-kitchen" component={AiKitchenPage} />
         <Route path="/wishlist" component={ProfilePage} />
         <Route path="/track/:id" component={TrackPage} />
         <Route path="/admin" component={AdminPage} />

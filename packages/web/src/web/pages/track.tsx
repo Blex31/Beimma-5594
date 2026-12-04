@@ -1,9 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { Layout } from "../components/Layout";
+import { getStoredCustomer } from "../lib/customer-auth";
 import { useParams, Link } from "wouter";
-import { useEffect, useState } from "react";
-import { Phone, Star, Package, Truck, CheckCircle, Clock, ChefHat } from "lucide-react";
+
+import { Phone, Star, Package, Truck, CheckCircle, Clock, ChefHat, Store, MapPin } from "lucide-react";
 
 const STATUS_STEPS = [
   { key: "confirmed", label: "Order Confirmed", icon: <CheckCircle size={16} />, color: "#38A3A5" },
@@ -12,101 +13,15 @@ const STATUS_STEPS = [
   { key: "delivered", label: "Delivered!", icon: <Package size={16} />, color: "#38A3A5" },
 ];
 
-function SimulatedMap({ rider, order }: { rider: any; order: any }) {
-  const [riderPos, setRiderPos] = useState({ x: 20, y: 70 });
-  const [trail, setTrail] = useState<{ x: number; y: number }[]>([]);
-
-  useEffect(() => {
-    if (!rider || order?.status === "delivered") return;
-    const interval = setInterval(() => {
-      setRiderPos(prev => {
-        const target = { x: 75, y: 30 }; // destination
-        const newX = prev.x + (target.x - prev.x) * 0.08 + (Math.random() - 0.5) * 3;
-        const newY = prev.y + (target.y - prev.y) * 0.08 + (Math.random() - 0.5) * 3;
-        const clamped = { x: Math.max(5, Math.min(90, newX)), y: Math.max(5, Math.min(90, newY)) };
-        setTrail(t => [...t.slice(-8), clamped]);
-        return clamped;
-      });
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [rider, order?.status]);
-
-  return (
-    <div className="map-container w-full" style={{ height: "280px" }}>
-      <div className="map-grid" />
-      {/* Roads */}
-      <div className="map-road-h" style={{ top: "40%" }} />
-      <div className="map-road-h" style={{ top: "70%" }} />
-      <div className="map-road-v" style={{ left: "30%" }} />
-      <div className="map-road-v" style={{ left: "65%" }} />
-
-      {/* Trail */}
-      {trail.map((p, i) => (
-        <div key={i} className="absolute w-1.5 h-1.5 rounded-full"
-          style={{ left: `${p.x}%`, top: `${p.y}%`, background: "rgba(22,163,74,0.4)", transform: "translate(-50%,-50%)" }} />
-      ))}
-
-      {/* Rider dot */}
-      {rider && (
-        <div className="absolute transition-all duration-1000 ease-out"
-          style={{ left: `${riderPos.x}%`, top: `${riderPos.y}%`, transform: "translate(-50%,-100%)" }}>
-          <div className="flex flex-col items-center">
-            <div className="bg-white rounded-full px-2 py-0.5 text-xs font-semibold shadow-md mb-1 whitespace-nowrap" style={{ color: "#38A3A5" }}>
-              🏍️ {rider.name?.split(" ")[0]}
-            </div>
-            <div className="w-4 h-4 rounded-full shadow-lg animate-pulse-green" style={{ background: "#38A3A5" }} />
-          </div>
-        </div>
-      )}
-
-      {/* Destination */}
-      <div className="absolute" style={{ left: "75%", top: "30%", transform: "translate(-50%,-100%)" }}>
-        <div className="flex flex-col items-center">
-          <div className="text-xs font-semibold bg-white rounded-full px-2 py-0.5 shadow-md mb-1" style={{ color: "#FFDA63" }}>📍 Your Location</div>
-          <div className="w-4 h-4 rounded-full" style={{ background: "#FFDA63" }} />
-        </div>
-      </div>
-
-      {/* Store */}
-      <div className="absolute" style={{ left: "20%", top: "70%", transform: "translate(-50%,-100%)" }}>
-        <div className="flex flex-col items-center">
-          <div className="text-xs font-semibold bg-white rounded-full px-2 py-0.5 shadow-md mb-1">🏪 Beimma Fulfilment Hub</div>
-          <div className="w-3 h-3 rounded-full bg-gray-400" />
-        </div>
-      </div>
-
-      {/* ETA badge */}
-      <div className="absolute bottom-3 right-3 bg-white rounded-xl px-3 py-2 shadow-md flex items-center gap-2">
-        <Clock size={14} style={{ color: "#38A3A5" }} />
-        <span className="text-xs font-bold text-gray-900">~{Math.max(2, Math.round(30 - (trail.length * 2)))} min</span>
-      </div>
-    </div>
-  );
-}
-
 export default function TrackPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-
+  const customer = getStoredCustomer();
   const { data, isLoading } = useQuery({
     queryKey: ["order", id],
     queryFn: async () => (await api.orders[":id"].$get({ param: { id } })).json(),
     refetchInterval: 5000,
   });
-
-  // Simulate order status progression
-  const advanceStatus = useMutation({
-    mutationFn: async (status: string) => {
-      await api.orders[":id"].status.$patch({ param: { id }, json: { status } });
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["order", id] }),
-  });
-
-  const nextStatusMap: Record<string, string> = {
-    confirmed: "preparing",
-    preparing: "out_for_delivery",
-    out_for_delivery: "delivered",
-  };
 
   if (isLoading) {
     return (
@@ -131,7 +46,51 @@ export default function TrackPage() {
   }
 
   const { order, rider, items } = data;
-  const currentStepIdx = STATUS_STEPS.findIndex(s => s.key === order.status);
+  const paymentStatusQ = useQuery({
+    queryKey: ["mpesa-status", id],
+    queryFn: async () => {
+      const response = await api.payments.mpesa.status[":orderId"].$get({ param: { orderId: String(id) } });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not load payment status.");
+      return payload;
+    },
+    enabled: !!order && String(order.paymentMethod || "").startsWith("mpesa"),
+    refetchInterval: query => ["paid", "failed", "review_required"].includes(String((query.state.data as any)?.paymentStatus)) ? false : 10000,
+  });
+  const checkMpesa = useMutation({
+    mutationFn: async () => {
+      const response = await api.payments.mpesa.query.$post({ json: { orderId: order.id } as any });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not check with Safaricom.");
+      return payload;
+    },
+    onSuccess: async (payload: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["mpesa-status", id] });
+      await queryClient.invalidateQueries({ queryKey: ["order", id] });
+      window.alert(payload.status === "paid" ? "Safaricom confirmed the M-Pesa payment." : payload.status === "failed" ? "Safaricom reports that the payment did not complete. You can retry M-Pesa." : "Safaricom is still processing this payment. Check again shortly.");
+    },
+  });
+  const retryMpesa = useMutation({
+    mutationFn: async () => {
+      const response = await api.payments.mpesa["stk-push"].$post({ json: { orderId: order.id, phoneNumber: customer?.phone || "" } as any });
+      const payload = await response.json() as any;
+      if (!response.ok) throw new Error(payload.error || "Could not start another M-Pesa prompt.");
+      return payload;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["mpesa-status", id] });
+      await queryClient.invalidateQueries({ queryKey: ["order", id] });
+      window.alert("M-Pesa prompt sent. Enter your PIN on your phone.");
+    },
+  });
+  const pickupSteps = [
+    { key: "confirmed", label: "Order Confirmed", icon: <CheckCircle size={16} />, color: "#38A3A5" },
+    { key: "preparing", label: "Preparing Groceries", icon: <ChefHat size={16} />, color: "#FFDA63" },
+    { key: "ready_for_pickup", label: "Ready for Collection", icon: <Store size={16} />, color: "#0f766e" },
+    { key: "delivered", label: "Collected", icon: <Package size={16} />, color: "#38A3A5" },
+  ];
+  const statusSteps = order.fulfilmentType === "pickup" ? pickupSteps : STATUS_STEPS;
+  const currentStepIdx = statusSteps.findIndex(s => s.key === order.status);
 
   return (
     <Layout>
@@ -141,26 +100,14 @@ export default function TrackPage() {
             <h1 className="text-2xl font-bold text-gray-900">Order #{order.id}</h1>
             <p className="text-gray-500 text-sm">Placed {new Date(order.createdAt).toLocaleDateString("en-KE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
           </div>
-          {order.status !== "delivered" && nextStatusMap[order.status] && (
-            <button onClick={() => advanceStatus.mutate(nextStatusMap[order.status])}
-              className="btn-outline text-xs px-3 py-2" style={{ borderColor: "#38A3A5", color: "#38A3A5" }}>
-              Simulate Next
-            </button>
-          )}
-        </div>
 
-        {/* Map */}
-        {(order.status === "out_for_delivery" || order.status === "preparing") && (
-          <div className="mb-5 animate-fade-up">
-            <SimulatedMap rider={rider} order={order} />
-          </div>
-        )}
+        </div>
 
         {/* Status Steps */}
         <div className="card p-5 mb-5">
           <h3 className="font-bold text-gray-900 mb-4">Order Status</h3>
           <div className="space-y-4">
-            {STATUS_STEPS.map((step, i) => {
+            {statusSteps.map((step, i) => {
               const isDone = i <= currentStepIdx;
               const isCurrent = i === currentStepIdx;
               return (
@@ -180,8 +127,42 @@ export default function TrackPage() {
           </div>
         </div>
 
+        <div className="card mb-5 p-5">
+          <h3 className="mb-3 font-bold text-gray-900">Payment</h3>
+          {order.paymentMethod === "cash_on_delivery" ? <p className="text-sm text-slate-600">Cash on delivery / collection. Payment has not been recorded yet.</p> : <>
+            <p className="text-sm font-semibold text-slate-800">{String(paymentStatusQ.data?.paymentStatus || order.paymentStatus).replaceAll("_"," ")}</p>
+            {paymentStatusQ.data?.transaction?.status === "pending" && <p className="mt-1 text-xs text-slate-500">M-Pesa prompt sent to {paymentStatusQ.data.transaction.phoneNumber || "your phone"}. Enter your M-Pesa PIN to complete payment.</p>}
+            {(paymentStatusQ.data?.paymentStatus === "pending" || (paymentStatusQ.data?.paymentStatus === "review_required" && paymentStatusQ.data?.transaction?.canCheckProviderStatus)) && <div className="mt-3">
+              <button type="button" disabled={checkMpesa.isPending} onClick={()=>checkMpesa.mutate()} className="rounded-xl border border-[#23676A] px-4 py-2.5 text-sm font-semibold text-[#23676A] disabled:opacity-50">{checkMpesa.isPending ? "Checking with Safaricom…" : "Check M-Pesa status"}</button>
+              {checkMpesa.isError && <p role="alert" className="mt-2 text-xs text-red-600">{(checkMpesa.error as Error).message}</p>}
+            </div>}
+            {paymentStatusQ.data?.transaction?.receiptNumber && <p className="mt-2 text-sm font-semibold text-emerald-700">M-Pesa receipt: {paymentStatusQ.data.transaction.receiptNumber}</p>}
+            {paymentStatusQ.data?.paymentStatus === "review_required" && <p className="mt-2 text-xs text-amber-700">Safaricom reported a payment that needs manual verification. Please contact Beimma support and quote order #{order.id}.</p>}
+            {paymentStatusQ.data?.paymentStatus === "failed" && <div className="mt-3">
+              <p className="mb-2 text-xs text-red-600">The M-Pesa payment did not complete. Your order is still saved.</p>
+              {retryMpesa.isError && <p className="mb-2 text-xs text-red-600">{(retryMpesa.error as Error).message}</p>}
+              <button type="button" disabled={retryMpesa.isPending || !customer?.phone} onClick={()=>retryMpesa.mutate()} className="rounded-xl bg-[#23676A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{retryMpesa.isPending ? "Sending prompt…" : "Retry M-Pesa"}</button>
+            </div>}
+            {paymentStatusQ.isError && <p className="mt-2 text-xs text-red-600">Payment status could not be refreshed. Your order is still in your account.</p>}
+          </>}
+        </div>
+
+        {order.fulfilmentType === "pickup" && (
+          <div className="card mb-5 rounded-2xl border border-[#B5DDDA] bg-white p-5">
+            <h3 className="mb-3 flex items-center gap-2 font-bold text-gray-900"><Store size={18} className="text-[#38A3A5]"/> Collection details</h3>
+            <p className="font-semibold text-slate-900">{pickupPoint?.name || "Beimma pickup point"}</p>
+            <p className="mt-1 flex items-start gap-2 text-sm text-slate-500"><MapPin size={15} className="mt-0.5 shrink-0"/>{pickupPoint ? [pickupPoint.address,pickupPoint.area,pickupPoint.town,pickupPoint.county].filter(Boolean).join(", ") : "Pickup location details will appear here."}</p>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Collection date</p><p className="mt-1 font-semibold">{order.pickupDate || "To be confirmed"}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Time slot</p><p className="mt-1 font-semibold">{order.pickupSlot || "To be confirmed"}</p></div>
+            </div>
+            {order.collectionCode && <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center"><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Your collection code</p><p className="mt-1 font-mono text-3xl font-bold tracking-[0.25em] text-emerald-900">{order.collectionCode}</p><p className="mt-1 text-xs text-emerald-700">Show this code to Beimma staff when you collect your groceries.</p></div>}
+            {!order.collectionCode && <p className="mt-3 text-xs text-slate-500">Your collection code will appear here when your groceries are ready for collection.</p>}
+          </div>
+        )}
+
         {/* Rider info */}
-        {rider && order.status !== "delivered" && (
+        {order.fulfilmentType !== "pickup" && rider && order.status !== "delivered" && (
           <div className="card p-5 mb-5 flex items-center gap-4 animate-fade-up">
             <div className="w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: "#E6F2EF" }}>
               🏍️

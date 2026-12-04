@@ -135,8 +135,9 @@ export default function CartScreen() {
             Your cart is empty
           </Text>
           <Text style={{ fontSize: 14, color: "#9ca3af", marginTop: 8, textAlign: "center" }}>
-            Add produce to start your order
+            Add produce to start your order, or open AI Kitchen to plan your groceries
           </Text>
+          <TouchableOpacity onPress={() => router.push("/ai-kitchen" as any)} style={{ marginTop: 12, backgroundColor: "#E6F2EF", borderRadius: 12, paddingHorizontal: 18, paddingVertical: 11 }}><Text style={{ color: "#23676A", fontWeight: "bold" }}>Open AI Kitchen ✨</Text></TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push("/(tabs)/categories" as any)}
             style={{
@@ -158,6 +159,7 @@ export default function CartScreen() {
         <Text style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>
           {items.length} item{items.length !== 1 ? "s" : ""}
         </Text>
+        <TouchableOpacity onPress={() => router.push("/ai-kitchen" as any)} style={{ marginTop: 10, alignSelf: "flex-start", backgroundColor: "#E6F2EF", borderRadius: 20, paddingHorizontal: 13, paddingVertical: 8 }}><Text style={{ color: "#23676A", fontSize: 11, fontWeight: "bold" }}>✨ Cook from my basket</Text></TouchableOpacity>
       </View>
 
       <FlatList

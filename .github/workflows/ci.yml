@@ -30,6 +30,10 @@ jobs:
         working-directory: packages/web
         run: bun run build
 
+      - name: Run backend unit tests
+        working-directory: packages/web
+        run: bun run test
+
   mobile-check:
     name: Expo TypeScript and project health
     runs-on: ubuntu-latest
