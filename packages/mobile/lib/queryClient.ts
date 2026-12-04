@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, Platform, type AppStateStatus } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import NetInfo from "@react-native-community/netinfo";
+import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 import { QueryClient, focusManager, onlineManager } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 
@@ -9,7 +9,7 @@ export const CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 7; // 7 days
 
 // Sync React Query's onlineManager with React Native NetInfo
 onlineManager.setEventListener((setOnline) => {
-  return NetInfo.addEventListener((state) => {
+  return NetInfo.addEventListener((state: NetInfoState) => {
     setOnline(Boolean(state.isConnected && state.isInternetReachable !== false));
   });
 });
@@ -41,7 +41,7 @@ export const queryClient = new QueryClient({
 
 export const asyncStoragePersister = createAsyncStoragePersister({
   storage: AsyncStorage,
-  key: "DARCO_REACT_QUERY_CACHE_V1",
+  key: "BEIMMA_REACT_QUERY_CACHE_V1",
   throttleTime: 1000,
 });
 
@@ -50,13 +50,13 @@ export function useIsOffline(): boolean {
 
   useEffect(() => {
     let mounted = true;
-    NetInfo.fetch().then((state) => {
+    NetInfo.fetch().then((state: NetInfoState) => {
       if (mounted && state.isConnected === false) {
         setIsOffline(true);
       }
     });
 
-    const unsubscribe = NetInfo.addEventListener((state) => {
+    const unsubscribe = NetInfo.addEventListener((state: NetInfoState) => {
       if (mounted) {
         setIsOffline(state.isConnected === false);
       }

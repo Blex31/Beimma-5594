@@ -49,7 +49,7 @@ export default function AuthScreen() {
             identifierType, identifierValue, businessLocation,
           } as any })
         : await api.auth.login.$post({ json: { email, password } });
-      const result = await response.json() as any;
+      const result = await response.json().catch(() => ({})) as any;
       if (!response.ok) throw new Error(result.error || "Could not complete your request.");
       const profile = { ...result.user, accountType: result.user.accountType === "organisation" ? "mama_mboga" : "retail" };
       saveCustomerSession(result.token, profile);

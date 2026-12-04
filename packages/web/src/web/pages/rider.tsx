@@ -232,7 +232,15 @@ export default function RiderPage() {
           ) : (
             <div className="space-y-3">
               {activeOrders.map((order: any) => {
-                const addr = order.addressSnapshot ? JSON.parse(order.addressSnapshot) : null;
+                let addr: { street?: string; area?: string; city?: string } | null = null;
+                if (order.addressSnapshot) {
+                  try {
+                    const parsed = JSON.parse(order.addressSnapshot);
+                    addr = typeof parsed === "object" && parsed !== null ? parsed : { street: String(parsed) };
+                  } catch {
+                    addr = { street: String(order.addressSnapshot) };
+                  }
+                }
                 return (
                   <div key={order.id} className="card p-4">
                     <div className="flex items-center justify-between mb-2">
@@ -242,7 +250,7 @@ export default function RiderPage() {
                     {addr && (
                       <div className="flex items-center gap-1.5 text-sm text-gray-500 mb-2">
                         <MapPin size={13} style={{ color: "#38A3A5" }} />
-                        {addr.street}, {addr.area || addr.city}
+                        {[addr.street, addr.area || addr.city].filter(Boolean).join(", ")}
                       </div>
                     )}
                     <div className="flex items-center gap-1.5 text-sm text-gray-500 mb-3">

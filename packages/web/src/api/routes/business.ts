@@ -15,7 +15,8 @@ export const business = new Hono()
       return c.json({ error: "Bulk quotation requests are available to business and organisation accounts after registration." }, 403);
     }
 
-    const body = await c.req.json();
+    const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
+    if (!body) return c.json({ error: "Enter your business quote details." }, 400);
     // Registered business details are authoritative; the request cannot spoof another business identity.
     const businessName = clean(customer.businessName || body?.businessName, 120);
     const contactName = clean(customer.fullName || body?.contactName, 100);

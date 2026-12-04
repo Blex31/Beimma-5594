@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, ScrollView, Alert } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Alert, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
@@ -64,10 +64,43 @@ export default function ProfileScreen() {
     },
   });
 
-  const orders = (ordersData as any)?.orders ?? [];
-  const promos = (promosData as any) ?? [];
+  const orders = Array.isArray((ordersData as any)?.orders)
+    ? (ordersData as any).orders
+    : Array.isArray(ordersData)
+    ? ordersData
+    : [];
+  const promos = Array.isArray((promosData as any)?.promos)
+    ? (promosData as any).promos
+    : Array.isArray(promosData)
+    ? promosData
+    : [];
   const delivered = orders.filter((o: any) => o.status === "delivered").length;
   const active = orders.filter((o: any) => !["delivered", "cancelled"].includes(o.status)).length;
+
+  const signOut = () => {
+    const performSignOut = () => {
+      void (async () => {
+        try {
+          await api.auth.logout.$post();
+        } catch {
+          // Always clear local credentials even if the server is unreachable.
+        } finally {
+          clearCustomerSession();
+          setCustomerAccountType(null);
+          router.replace("/auth" as any);
+        }
+      })();
+    };
+
+    if (Platform.OS === "web") {
+      performSignOut();
+      return;
+    }
+    Alert.alert("Sign out", "Are you sure you want to sign out?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Sign out", style: "destructive", onPress: performSignOut },
+    ]);
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>
@@ -91,7 +124,7 @@ export default function ProfileScreen() {
                 <Text style={{ fontSize: 12, fontWeight: "bold", color: customer.approvalStatus === "approved" ? "#23676A" : "#92400e" }}>{customer.approvalStatus === "approved" ? "Business account approved" : customer.approvalStatus === "rejected" ? "Business account needs follow-up" : customer.approvalStatus === "suspended" ? "Business account suspended" : "Business account pending review"}</Text>
                 <Text style={{ marginTop: 4, fontSize: 11, lineHeight: 16, color: "#6b7280" }}>Verification and trade pricing are separate. Beimma staff enable wholesale pricing after review.</Text>
               </View>}
-              <TouchableOpacity onPress={() => Alert.alert("Sign out", "Are you sure you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => { void (async () => { try { await api.auth.logout.$post(); } catch { /* Clear the local session even when the server is unreachable. */ } finally { clearCustomerSession(); setCustomerAccountType(null); router.replace("/auth" as any); } })(); } }])} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
+              <TouchableOpacity onPress={signOut} style={{ marginTop: 14, minHeight: 44, borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ fontSize: 13, fontWeight: "600", color: "#334155" }}>Sign out</Text>
               </TouchableOpacity>
             </> : <>

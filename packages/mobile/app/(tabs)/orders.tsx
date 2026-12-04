@@ -17,6 +17,15 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
   cancelled:  { label: "Cancelled",  color: "#dc2626", bg: "#fee2e2" },
 };
 
+function safeParse<T = any>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
 function OrderCard({ order }: { order: any }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -45,6 +54,11 @@ function OrderCard({ order }: { order: any }) {
     return d.toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
   };
 
+  const addressSnapshot = safeParse<{ street?: string; area?: string; city?: string }>(order.addressSnapshot);
+  const displayAddress = order.deliveryAddress || (
+    addressSnapshot ? [addressSnapshot.street, addressSnapshot.area || addressSnapshot.city].filter(Boolean).join(", ") : ""
+  );
+
   return (
     <View style={{
       backgroundColor: "white", borderRadius: 16, padding: 16, marginBottom: 12,
@@ -68,11 +82,14 @@ function OrderCard({ order }: { order: any }) {
 
       {/* Items preview */}
       <View style={{ backgroundColor: "#f9fafb", borderRadius: 10, padding: 10, marginBottom: 12 }}>
-        {(order.items ?? []).slice(0, 3).map((item: any, i: number) => (
-          <Text key={i} style={{ fontSize: 13, color: "#374151", marginBottom: 2 }} numberOfLines={1}>
-            {item.quantity}x {item.product?.name ?? `Product #${item.productId}`}
-          </Text>
-        ))}
+        {(order.items ?? []).slice(0, 3).map((item: any, i: number) => {
+          const snapshot = safeParse<{ name?: string }>(item.productSnapshot);
+          return (
+            <Text key={i} style={{ fontSize: 13, color: "#374151", marginBottom: 2 }} numberOfLines={1}>
+              {item.quantity}x {snapshot?.name ?? item.product?.name ?? `Product #${item.productId}`}
+            </Text>
+          );
+        })}
         {(order.items?.length ?? 0) > 3 && (
           <Text style={{ fontSize: 12, color: "#9ca3af" }}>
             +{order.items.length - 3} more items
@@ -80,15 +97,22 @@ function OrderCard({ order }: { order: any }) {
         )}
       </View>
 
-      {/* Address */}
-      {order.fulfilmentType === "pickup" ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}><MapPin size={13} color="#9ca3af"/><Text style={{fontSize:12,color:"#6b7280",flex:1}}>{order.pickupDate} · {order.pickupSlot}</Text></View> : order.deliveryAddress && (
+      {/* Address or collection slot */}
+      {order.fulfilmentType === "pickup" ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
+          <MapPin size={13} color="#9ca3af" />
+          <Text style={{ fontSize: 12, color: "#6b7280", flex: 1 }}>
+            {order.pickupDate} · {order.pickupSlot}
+          </Text>
+        </View>
+      ) : displayAddress ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
           <MapPin size={13} color="#9ca3af" />
           <Text style={{ fontSize: 12, color: "#6b7280", flex: 1 }} numberOfLines={1}>
-            {order.deliveryAddress}
+            {displayAddress}
           </Text>
         </View>
-      )}
+      ) : null}
 
       {/* Total */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -145,7 +169,11 @@ export default function OrdersScreen() {
     refetchInterval: 15000, // Poll for status updates
   });
 
-  const orders = (data as any)?.orders ?? [];
+  const orders = Array.isArray((data as any)?.orders)
+    ? (data as any).orders
+    : Array.isArray(data)
+    ? data
+    : [];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f8fafc" }}>

@@ -76,7 +76,7 @@ export async function runSeed() {
     { name: "Potato Crisps", description: "Crunchy salted potato chips", price: 60, originalPrice: null, image: "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=300&h=300&fit=crop", categoryId: cats[6].id, unit: "100g", isBestSeller: false, isFlashSale: true, isFeatured: false, rating: 4.4, reviewCount: 134 },
   ];
 
-  await db.insert(schema.products).values(productData);
+  await db.insert(schema.products).values(productData.map((p) => ({ ...p, stock: 100 })));
 
   // Promo codes
   await db.insert(schema.promoCodes).values([

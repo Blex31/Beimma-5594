@@ -52,7 +52,7 @@ export default function CheckoutPage() {
     enabled: fulfilmentType === "pickup" && !!selectedPickupPoint && !!pickupDate,
   });
 
-  const { data: cartData } = useQuery({
+  const { data: cartData, isLoading: cartLoading } = useQuery({
     queryKey: ["cart", sessionId],
     queryFn: async () => (await api.cart[":sessionId"].$get({ param: { sessionId } })).json(),
   });
@@ -160,9 +160,20 @@ export default function CheckoutPage() {
   const canPlaceOrder = canFulfil && (selectedPaymentMethod === "cash_on_delivery" || (!!mpesaConfigQ.data?.available && validMpesaPhone));
   const addresses = addrData?.addresses || [];
 
-  if (items.length === 0) {
-    navigate("/cart");
-    return null;
+  useEffect(() => {
+    if (!cartLoading && items.length === 0) {
+      navigate("/cart");
+    }
+  }, [cartLoading, items.length, navigate]);
+
+  if (cartLoading || items.length === 0) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center py-20">
+          <div className="w-8 h-8 rounded-full border-2 border-[#38A3A5] border-t-transparent animate-spin" />
+        </div>
+      </Layout>
+    );
   }
 
   return (

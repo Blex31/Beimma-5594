@@ -1,10 +1,9 @@
 import { useState, useCallback } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Image, TextInput, FlatList, ActivityIndicator, RefreshControl } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator, RefreshControl } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, getSessionId } from "../../lib/api";
 import { useRouter } from "expo-router";
-import { Search, Zap, Star, Plus, ChevronRight } from "lucide-react-native";
+import { Zap, Star, Plus, ChevronRight } from "lucide-react-native";
 import { useCustomerMode } from "../../lib/customer-mode";
 import { getCustomerProfile } from "../../lib/customer-auth";
 
@@ -105,32 +104,13 @@ export default function HomeScreen() {
   const categories = catData?.categories || [];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#f9fafb" }} edges={["top", "left", "right"]}>
+    <View style={{ flex: 1, backgroundColor: "#f9fafb" }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#38A3A5"]} tintColor="#38A3A5" />
         }
       >
-        {/* Header */}
-        <View style={{ backgroundColor: "#38A3A5", paddingHorizontal: 16, paddingBottom: 20, paddingTop: 8 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <View>
-              <Text style={{ color: "#B5DDDA", fontSize: 12 }}>{mode === "mama_mboga" ? "Beimma business supply" : "Beimma retail"}</Text>
-              <Text style={{ color: "white", fontSize: 15, fontWeight: "bold" }}>{mode === "mama_mboga" ? "Restock for your shop" : "Fresh produce for your home"}</Text>
-            </View>
-            <View style={{ backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 }}>
-              <Text style={{ color: "white", fontSize: 11, fontWeight: "600" }}>Fresh stock</Text>
-            </View>
-          </View>
-          {/* Search */}
-          <TouchableOpacity onPress={() => router.push("/categories" as any)}
-            style={{ backgroundColor: "white", borderRadius: 50, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
-            <Search color="#9ca3af" size={16} />
-            <Text style={{ color: "#9ca3af", fontSize: 13, marginLeft: 8 }}>Search fresh produce...</Text>
-          </TouchableOpacity>
-        </View>
-
         <View style={{ padding: 16 }}>
 
           <View style={{ marginBottom: 18, backgroundColor: "white", borderWidth: 1, borderColor: "#e2ecea", borderRadius: 15, padding: 14 }}>
@@ -193,7 +173,7 @@ export default function HomeScreen() {
                   <Zap color="#f97316" size={18} />
                   <Text style={{ fontSize: 17, fontWeight: "bold", color: "#111827" }}>Flash Sales</Text>
                 </View>
-                <TouchableOpacity><Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "600" }}>See all →</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push("/categories?deal=flashSale" as any)}><Text style={{ fontSize: 12, color: "#38A3A5", fontWeight: "600" }}>See all →</Text></TouchableOpacity>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {(flashSales as any)?.products?.slice(0, 5).map((p: any) => <ProductCard key={p.id} product={p} />)}
@@ -217,6 +197,6 @@ export default function HomeScreen() {
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

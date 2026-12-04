@@ -91,6 +91,13 @@ export const orders = new Hono()
       const [address] = await db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
       if (!address || address.userId !== customer.id) return c.json({ error: "Delivery address not found." }, 404);
       addressSnapshot = JSON.stringify(address);
+    } else if (typeof body?.deliveryAddress === "string" && body.deliveryAddress.trim()) {
+      addressSnapshot = JSON.stringify({
+        label: "Delivery",
+        street: body.deliveryAddress.trim(),
+        city: "Nairobi",
+        area: "",
+      });
     }
     if (fulfilmentType === "pickup") {
       if (!pickupPointId || !Number.isInteger(pickupPointId) || !validDate(pickupDate) || !pickupSlots.includes(pickupSlot)) {

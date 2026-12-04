@@ -191,7 +191,12 @@ export default function TrackPage() {
           <h3 className="font-bold text-gray-900 mb-3">Items Ordered</h3>
           <div className="space-y-2">
             {items?.map((item: any) => {
-              const snap = item.productSnapshot ? JSON.parse(item.productSnapshot) : {};
+              let snap: any = {};
+              try {
+                snap = item.productSnapshot ? JSON.parse(item.productSnapshot) : {};
+              } catch {
+                snap = {};
+              }
               return (
                 <div key={item.id} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
